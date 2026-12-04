@@ -7,6 +7,7 @@ Short notes for an AI picking up the Zakat work, one per pull request. Read them
 | --- | --- | --- |
 | 2 | [phase-2.md](phase-2.md) | Storage: profile, account treatments, metal prices, payments. Also sums up Phases 0 and 1. |
 | 3 | [phase-3.md](phase-3.md) | Reading records: the daily wealth series built from Sure's balances. |
+| 4 | [phase-4.md](phase-4.md) | Assessment: `Family#zakat_assessment`, monthly breakdown, live-data tests. |
 
 ## Working rules for this feature
 

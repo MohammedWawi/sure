@@ -268,6 +268,10 @@ property and unclassified Other assets are flagged for the user to confirm.
   rather than guessed.
 - Zakat results are **not stored**. They are worked out from the records each time the page is
   opened, so they always follow added, edited, deleted and imported entries, including old ones.
+  The result is cached only until a sync finishes or a Zakat input (profile, account treatment,
+  metal price or payment) changes.
+- The Zakat year runs from one anniversary of the family's date to the next. Wealth is read for
+  every day of that year up to the date being checked.
 
 ## Edge cases and how they are handled
 
@@ -292,6 +296,11 @@ Each case below has a test in `test/models/zakat/`.
 | A bank account is overdrawn | The negative balance lowers net wealth, like a debt. |
 | An investment account holds cash and shares | The cash counts in full (R2); the holdings count at the account's percentage (R5). |
 | A loan has no fixed rate, term or interest rate in Sure | Its monthly payment is unknown, so under the twelve-month rule the full balance is subtracted and a warning is shown (R10). |
+| The anniversary itself | The Zakat year is complete and the amount is due. From the next day the page shows the next year, as a projection. |
+| Wealth first reaches nisab after the anniversary, or a Majority hawl breaks during the year | Nothing is due on that anniversary. The page shows when the current hawl started and warns that it started after the anniversary. |
+| The first metal price is dated after the Zakat year began | The estimate is withheld from the year's first day, because nisab cannot be checked for the days before it. |
+| Zakat paid for the year | Shown as paid and remaining against what is due. It is never subtracted from wealth (R12). |
+| An Other asset or rental property has no chosen treatment | It counts as the table above says, and the page lists it for the user to confirm. |
 | A hawl ends on the assessment date | Zakat is due on that date, and a new hawl starts the same day. Later hawls end on anniversaries of the first start, so dates do not drift. |
 | A solar hawl starts on 29 February 2024 | It completes on 28 February in 2025, 2026 and 2027, and on 29 February 2028. |
 | Looking back at a date inside a hawl that later broke | The hawl in force on that date is returned, with the day it broke. |

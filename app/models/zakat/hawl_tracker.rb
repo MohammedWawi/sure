@@ -12,7 +12,9 @@
 #
 # When a hawl completes, the next one starts on the same day and ends on the
 # next anniversary of the first hawl's start, so wealth that stays above nisab
-# is assessed on the same date every year.
+# is assessed on the same date every year. Given the family's `anniversary`, a
+# hawl that starts on one of its anniversaries counts its years from that date
+# instead, so a 29 February anniversary still returns to the 29th.
 #
 # Days missing from either series carry the last known value forward, the same
 # way Sure's balance sheet treats days without a balance row. If a day has no
@@ -43,7 +45,7 @@ class Zakat::HawlTracker
 
   # price_by_date: { date => Money price per gram } or one Money for every day.
   def initialize(wealth_by_date:, price_by_date:, method: Zakat::Rules::DEFAULT_OPTIONS[:hawl_method],
-                 calendar: Zakat::LunarCalendar, nisab_metal: Zakat::Rules::DEFAULT_OPTIONS[:nisab_metal])
+                 calendar: Zakat::LunarCalendar, nisab_metal: Zakat::Rules::DEFAULT_OPTIONS[:nisab_metal], anniversary: nil)
     @method = Zakat::Rules.validate_option!(:hawl_method, method)
     Zakat::Rules.validate_option!(:calendar, calendar.kind)
     @nisab_metal = Zakat::Rules.validate_option!(:nisab_metal, nisab_metal)
@@ -51,6 +53,7 @@ class Zakat::HawlTracker
     @wealth_by_date = wealth_by_date
     @price_by_date = price_by_date
     @calendar = calendar
+    @anniversary = anniversary
   end
 
   # Every hawl in order: completed, stopped and the one still running.
@@ -118,7 +121,7 @@ class Zakat::HawlTracker
     # raises again on the next read instead of leaving a partial result.
     def result
       @result ||= begin
-        walk = Walk.new(method: method, calendar: calendar, nisab_metal: nisab_metal)
+        walk = Walk.new(method: method, calendar: calendar, nisab_metal: nisab_metal, anniversary: @anniversary)
         each_day { |date, wealth, price| break unless walk.step(date, wealth, price) }
         walk.freeze
       end
@@ -154,10 +157,11 @@ class Zakat::HawlTracker
     class Walk
       attr_reader :hawls, :completed_hawls, :events, :current_hawl, :withheld_on, :withheld_reason
 
-      def initialize(method:, calendar:, nisab_metal:)
+      def initialize(method:, calendar:, nisab_metal:, anniversary: nil)
         @method = method
         @calendar = calendar
         @nisab_metal = nisab_metal
+        @anniversary = anniversary
         @hawls = []
         @completed_hawls = []
         @events = []
@@ -210,10 +214,15 @@ class Zakat::HawlTracker
         end
 
         def start_hawl(date, wealth, nisab, reason)
-          @anchor = date unless reason == :previous_hawl_completed
+          @anchor = anchor_for(date) unless reason == :previous_hawl_completed
           @current_hawl = Zakat::HawlTracker::Hawl.new(start_date: date, end_date: @calendar.hawl_end_for(date, anchor: @anchor))
           @hawls << @current_hawl
           record(date, :started, reason, wealth, nisab)
+        end
+
+        def anchor_for(date)
+          on_anniversary = @anniversary && @calendar.previous_anniversary(from: date, anchor: @anniversary) == date
+          on_anniversary ? @anniversary : date
         end
 
         def break_hawl(date, wealth, nisab, reason)
