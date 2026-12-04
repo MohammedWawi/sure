@@ -506,6 +506,15 @@ Rails.application.routes.draw do
     patch :update_preferences
   end
 
+  # Zakat estimate (preview). The family's profile, metal prices and account
+  # treatments are edited from the same page.
+  resource :zakat, only: :show, controller: "zakat"
+  scope "zakat", as: "zakat" do
+    resource :profile, only: :update, controller: "zakat_profiles"
+    resources :metal_prices, only: %i[create destroy], controller: "zakat_metal_prices"
+    resources :account_settings, only: :update, controller: "zakat_account_settings", param: :account_id
+  end
+
   resources :budgets, only: %i[index show edit update], param: :month_year do
     post :copy_previous, on: :member
     get :picker, on: :collection

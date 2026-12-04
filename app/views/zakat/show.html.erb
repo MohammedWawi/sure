@@ -1,0 +1,30 @@
+<div class="space-y-6 pb-6 lg:pb-12">
+  <header>
+    <div class="flex items-center gap-2">
+      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
+      <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+    </div>
+    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+  </header>
+
+  <% if @zakat_enabled %>
+    <%= render "zakat/summary", assessment: @assessment %>
+
+    <% if @assessment.set_up? %>
+      <%= render "zakat/calculation", assessment: @assessment %>
+      <%= render "zakat/months", assessment: @assessment if @assessment.months.any? %>
+    <% end %>
+
+    <%= render "zakat/accounts", assessment: @assessment %>
+    <%= render "zakat/profile_form", profile: @profile %>
+    <%= render "zakat/prices", prices: @prices, new_price: @new_price %>
+
+    <p class="text-xs text-secondary"><%= t(".disclaimer") %></p>
+  <% else %>
+    <%= render DS::EmptyState.new(icon: "hand-coins", title: t(".off.title"), description: t(".off.description")) do |empty_state| %>
+      <% empty_state.with_action do %>
+        <%= render DS::Link.new(text: t(".off.action"), href: settings_preferences_path, variant: :primary) %>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>

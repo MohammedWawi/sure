@@ -1,0 +1,18 @@
+<%# locals: (profile:) %>
+<section id="zakat-profile" class="space-y-3">
+  <div>
+    <h2 class="text-lg font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-sm text-secondary"><%= t(".description") %></p>
+  </div>
+
+  <%= render DS::Card.new do %>
+    <%= styled_form_with model: profile, url: zakat_profile_path, method: :patch, scope: :zakat_profile, class: "space-y-4" do |form| %>
+      <%= form.date_field :anniversary_date, label: t(".anniversary_date"), required: true %>
+      <%= form.select :jewelry_rule, ZakatProfile::JEWELRY_RULES.map { |rule| [ t(".jewelry_rules.#{rule}"), rule ] },
+            { label: t(".jewelry_rule") } %>
+      <%= form.select :debt_rule, ZakatProfile::DEBT_RULES.map { |rule| [ t(".debt_rules.#{rule}"), rule ] },
+            { label: t(".debt_rule") } %>
+      <%= form.submit t(".save") %>
+    <% end %>
+  <% end %>
+</section>

@@ -1,0 +1,27 @@
+<%# locals: (assessment:) %>
+<section id="zakat-calculation" class="space-y-3">
+  <h2 class="text-lg font-medium text-primary"><%= t(".title") %></h2>
+
+  <% if assessment.lines.any? %>
+    <%= render DS::Table.new(rows: assessment.lines, label: t(".lines_label")) do |table| %>
+      <% table.with_column(t(".account")) { |line| line.label } %>
+      <% table.with_column(t(".counted_as")) { |line| safe_join([ zakat_rule_pill(line.rule_key), zakat_line_note(line) ].compact, " ") } %>
+      <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive") { |line| zakat_line_amount(line) } %>
+    <% end %>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t(".no_lines") %></p>
+  <% end %>
+
+  <%= render DS::Card.new do %>
+    <ol class="list-decimal pl-5 space-y-2 text-sm text-primary">
+      <% assessment.steps.each do |step| %>
+        <li>
+          <%= step.message %>
+          <% if step.rule_key %>
+            <%= zakat_rule_pill(step.rule_key) %>
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+</section>

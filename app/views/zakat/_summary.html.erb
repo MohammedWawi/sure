@@ -1,0 +1,62 @@
+<%# locals: (assessment:) %>
+<%= render DS::Card.new(id: "zakat-summary", class: "gap-4") do %>
+  <% case assessment.status %>
+  <% when :not_set_up %>
+    <%= render DS::Alert.new(title: t(".not_set_up.title"), message: t(".not_set_up.message"), variant: :info) %>
+  <% when :missing_price, :invalid_price %>
+    <%= render DS::Alert.new(
+          title: t(".#{assessment.status}.title", metal: zakat_metal_label(assessment.options[:nisab_metal])),
+          message: t(".#{assessment.status}.message",
+                     metal: zakat_metal_label(assessment.options[:nisab_metal]),
+                     currency: assessment.currency,
+                     date: format_date(assessment.price_problem_on)),
+          variant: :warning) %>
+  <% else %>
+    <div>
+      <p class="text-sm text-secondary"><%= t(".#{assessment.status}.label") %></p>
+      <p class="text-3xl font-semibold text-primary privacy-sensitive">
+        <%= format_money(assessment.due? ? assessment.due : assessment.amount_if_due) %>
+      </p>
+      <p class="text-sm text-secondary mt-1">
+        <%= t(".#{assessment.status}.description", due_date: format_date(assessment.due_date), days: assessment.days_left.to_i) %>
+      </p>
+    </div>
+  <% end %>
+
+  <% if assessment.set_up? %>
+    <dl class="space-y-2">
+      <%= render DS::DetailRow.new(label: t(".year"), value: t(".year_value", start: format_date(assessment.year_start), finish: format_date(assessment.due_date))) %>
+      <% if assessment.net %>
+        <%= render DS::DetailRow.new(label: t(".net"), value: format_money(assessment.net), value_class: "privacy-sensitive") %>
+      <% end %>
+      <% if assessment.nisab %>
+        <%= render DS::DetailRow.new(label: t(".nisab"),
+              value: t(".nisab_value",
+                       amount: format_money(assessment.nisab),
+                       grams: Zakat::Rules.nisab_grams(assessment.options[:nisab_metal]),
+                       metal: zakat_metal_label(assessment.options[:nisab_metal]),
+                       price: format_money(assessment.price_per_gram))) %>
+      <% end %>
+      <%= render DS::DetailRow.new(label: t(".hawl"),
+            value: assessment.hawl ? t(".hawl_value", start: format_date(assessment.hawl.start_date), finish: format_date(assessment.hawl.end_date)) : t(".no_hawl")) %>
+      <% if assessment.due? || assessment.paid&.positive? %>
+        <%= render DS::DetailRow.new(label: t(".paid"), value: format_money(assessment.paid), value_class: "privacy-sensitive") %>
+      <% end %>
+      <% if assessment.due? && assessment.remaining %>
+        <%= render DS::DetailRow.new(label: t(".remaining"), value: format_money(assessment.remaining), value_class: "privacy-sensitive") %>
+      <% end %>
+    </dl>
+  <% end %>
+
+  <div class="text-sm text-secondary">
+    <%= t(".choices",
+          calendar: t("settings.preferences.show.zakat.options.calendar.#{assessment.options[:calendar]}"),
+          method: t("settings.preferences.show.zakat.options.hawl_method.#{assessment.options[:hawl_method]}"),
+          metal: t("settings.preferences.show.zakat.options.nisab_metal.#{assessment.options[:nisab_metal]}")) %>
+    <%= link_to t(".change_choices"), settings_preferences_path, class: "text-link underline" %>
+  </div>
+
+  <% assessment.warnings.each do |warning| %>
+    <%= render DS::Alert.new(message: zakat_warning_message(warning), variant: :warning) %>
+  <% end %>
+<% end %>
