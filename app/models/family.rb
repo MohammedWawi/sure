@@ -18,6 +18,7 @@ class Family < ApplicationRecord
   include SharesightConnectable
   include AiPromptable
   include AiSettings
+  include ZakatAssessable
 
   DATE_FORMATS = [
     [ "MM-DD-YYYY", "%m-%d-%Y" ],
