@@ -55,6 +55,37 @@ class Zakat::MetalPriceFetcherTest < ActiveSupport::TestCase
     assert_equal :present, Zakat::MetalPriceFetcher.new(@family, metal: :gold).fetch(@date - 2).status
   end
 
+  test "a quote dated after the day asked for is not used, so the day stays unpriced" do
+    @provider.expects(:fetch_exchange_rate).with(from: "XAU", to: "USD", date: @date).returns(quote(3_110.34768, @date + 1))
+
+    outcome = @fetcher.fetch(@date)
+
+    assert_equal :unavailable, outcome.status
+    assert outcome.retryable?
+    assert_empty @family.zakat_metal_prices
+  end
+
+  test "a stored rate is used with the keyless fallback, without asking any provider" do
+    ExchangeRate.stubs(:fallback_provider?).returns(true)
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date, rate: 3_110.34768)
+    @provider.expects(:fetch_exchange_rate).never
+
+    outcome = @fetcher.fetch(@date)
+
+    assert outcome.saved?
+    price = @family.zakat_metal_prices.sole
+    assert_equal [ @date, "provider" ], [ price.date, price.source ]
+    assert_in_delta 100, price.price_per_gram, 0.0001
+  end
+
+  test "a stored rate dated after the day is not used" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date + 1, rate: 3_110.34768)
+
+    assert_equal :no_provider, @fetcher.fetch(@date).status
+    assert_empty @family.zakat_metal_prices
+  end
+
   test "a rate a sync already stored is used before the provider" do
     ExchangeRate.create!(from_currency: "XAU", to_currency: "USD", date: @date - 1, rate: 3_110.34768)
     @provider.expects(:fetch_exchange_rate).never
@@ -119,6 +150,21 @@ class Zakat::MetalPriceFetcherTest < ActiveSupport::TestCase
     assert_equal :hawl_incomplete, result.status
     assert_nil result.price_fetch
     assert_equal anniversary, @family.zakat_metal_prices.sole.date
+  end
+
+  test "a later quote never prices an earlier day of the year" do
+    anniversary = Date.new(2025, 3, 1)
+    @family.create_zakat_profile!(anniversary_date: anniversary)
+    account = @family.accounts.create!(name: "Checking", accountable: Depository.new, balance: 0, currency: "USD")
+    account.balances.create!(date: Date.new(2025, 1, 1), balance: 10_000, start_cash_balance: 10_000, currency: "USD")
+    @provider.expects(:fetch_exchange_rate).with(from: "XAU", to: "USD", date: anniversary).once.returns(quote(3_110.34768, anniversary + 1))
+
+    assess = -> { Zakat::Assessment.new(@family, as_of: Date.new(2025, 12, 1)).result }
+    result = @fetcher.complete(assess.call, &assess)
+
+    assert_equal :missing_price, result.status
+    assert_equal [ :unavailable, anniversary ], [ result.price_fetch.status, result.price_fetch.date ]
+    assert_empty @family.zakat_metal_prices
   end
 
   test "completing an assessment that cannot be priced carries the outcome for the page" do

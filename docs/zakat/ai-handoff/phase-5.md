@@ -27,12 +27,16 @@ the family, see "Review fixes" below for who may see and change what.
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Prices fetched on demand | `Zakat::MetalPriceFetcher`, `Family#zakat_assessment(fetch_prices: true)` | When the result is `:missing_price`, the fetcher asks `ExchangeRate.provider` for XAU or XAG in the family currency on `price_problem_on`, divides by 31.1034768 g per troy ounce, and saves a `ZakatMetalPrice` with `source: "provider"`. The assessment is then worked out again (up to 3 fetches per page view). A price already in the table, or an XAU/XAG rate stored in `exchange_rates` in the last 5 days, is used without a call. |
+| Prices fetched on demand | `Zakat::MetalPriceFetcher`, `Family#zakat_assessment(fetch_prices: true)` | When the result is `:missing_price`, the fetcher asks `ExchangeRate.provider` for XAU or XAG in the family currency on `price_problem_on`, divides by 31.1034768 g per troy ounce, and saves a `ZakatMetalPrice` with `source: "provider"`. The assessment is then worked out again (up to 3 fetches per page view). A price already in the table is reused. An XAU/XAG rate stored in `exchange_rates` on the day or the 5 days before is saved as the price without any provider, even with the keyless fallback. A provider quote dated after the day is refused, so a later price never sets an earlier nisab; the day stays unpriced with a retry. A saved price keeps its quote's own date. |
 | When the provider can't help | `Result#price_fetch`, `zakat/_summary`, `POST /zakat/metal_prices/fetch` | The outcome is `:no_provider` (no provider, or the keyless Frankfurter fallback, which has no metals), `:unavailable` (error or a quote not above zero) or `:skipped` (failed in the last hour, remembered in `Rails.cache`). The page names the missing price and shows **Try again** for the last two; the retry action fetches with `force: true`. |
 | Accounts in view | `Zakat::Assessment` and `Zakat::WealthSeries` take `accounts:` | `Family#zakat_assessment(user:)` passes `user.accessible_accounts`, so the figure, the lines and the treatment table cover only what the viewer may see. The cache key includes a digest of those account ids. The page says how many active accounts are left out. |
 | Who may edit | `ZakatAccountSettingsController`, `ZakatProfilesController` | A treatment change goes through `require_account_permission!(account, :write)` (`AccountPolicy#update?`: owner or full control); other viewers see the treatment as text. The profile uses `require_admin!`; non-admins see the fields disabled. |
 
 Not changed: any member can still add or delete a metal price.
+
+The QA follow-up on the fixes also found a Phase 3 case: under the `none` debt rule, a debt in
+another currency with no exchange rate raised `:missing_exchange_rate` though it counts nothing.
+`Zakat::WealthSeries` now leaves debts out under `none` before any rate lookup.
 
 ## Tests
 
@@ -55,6 +59,8 @@ Not changed: any member can still add or delete a metal price.
   - a second fetch asks nothing
   - the nearest trading day, a stored rate, silver as XAG
   - an error is remembered and a forced retry asks again
+  - a quote dated after the day is refused, and an assessment stays unpriced rather than using it
+  - a stored rate is used with the keyless fallback, but not one dated after the day
   - the keyless fallback is never asked
 - `test/models/family/zakat_assessable_test.rb`: each member's figure covers their own accounts, a
   new share changes the cached result, and `fetch_prices` returns the fresh result.

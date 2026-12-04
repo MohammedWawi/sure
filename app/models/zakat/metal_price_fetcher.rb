@@ -5,8 +5,14 @@
 # XAU and XAG, priced per troy ounce. The quote for the family currency on the
 # date is divided into grams and saved as a ZakatMetalPrice with
 # source "provider", so the next visit reads it from the table and asks the
-# provider nothing. The keyless fallback provider publishes central-bank
-# reference rates only, which have no metals, so with it nothing is asked.
+# provider nothing. An XAU or XAG rate already stored in exchange_rates for
+# the day or the few days before it is used first, with no provider at all.
+# The keyless fallback provider publishes central-bank reference rates only,
+# which have no metals, so it is never asked.
+#
+# A quote is only used on or after its own date: a price dated after the day
+# asked for would let a later price set an earlier day's nisab, so it is
+# treated as no quote and the day stays unpriced.
 #
 # A failed fetch is remembered for an hour, so a page view does not ask the
 # provider again on every reload; a retry from the page asks at once.
@@ -63,15 +69,19 @@ class Zakat::MetalPriceFetcher
   end
 
   # The price per gram of the metal in the family currency on `date`, from
-  # the table or the provider. Never raises for a provider problem.
+  # the table, a stored rate or the provider. Never raises for a provider
+  # problem. A saved price keeps the date of its quote, on or before `date`.
   def fetch(date, force: false)
     existing = prices.find_by(date: date, currency: currency)
     return outcome(:present, date, existing) if existing
 
+    stored = stored_quote(date)
+    return outcome(:saved, stored.date, save(stored)) if stored
+
     return outcome(:no_provider, date) unless provider
     return outcome(:skipped, date) if !force && Rails.cache.read(failure_key(date))
 
-    rate = quote(date)
+    rate = provider_quote(date)
     return remember_failure(date) unless rate
 
     outcome(:saved, rate.date, save(rate))
@@ -88,26 +98,33 @@ class Zakat::MetalPriceFetcher
       @provider = ExchangeRate.fallback_provider? ? nil : ExchangeRate.provider
     end
 
-    # A positive rate for one troy ounce of the metal in the family currency,
-    # dated on or shortly before `date`: the provider answers for the nearest
-    # trading day. A rate a sync already stored for those days is reused.
-    def quote(date)
-      from = CURRENCY_CODES.fetch(metal)
-      stored = ExchangeRate.where(from_currency: from, to_currency: currency, date: (date - ExchangeRate::NEAREST_RATE_LOOKBACK_DAYS)..date)
-                 .where("rate > 0").order(date: :desc).first
-      return stored if stored
+    def from_currency
+      CURRENCY_CODES.fetch(metal)
+    end
 
-      response = provider.fetch_exchange_rate(from: from, to: currency, date: date)
+    # A positive stored rate for one troy ounce in the family currency, dated
+    # on `date` or in the few days before it (the last trading day).
+    def stored_quote(date)
+      ExchangeRate.where(from_currency: from_currency, to_currency: currency, date: (date - ExchangeRate::NEAREST_RATE_LOOKBACK_DAYS)..date)
+        .where("rate > 0").order(date: :desc).first
+    end
+
+    # The provider's positive rate for one troy ounce, if dated on or before
+    # `date`; a provider can answer with the nearest trading day.
+    def provider_quote(date)
+      response = provider.fetch_exchange_rate(from: from_currency, to: currency, date: date)
       rate = response.success? ? response.data : nil
       return nil unless rate && ExchangeRate.valid_rate?(rate.rate)
+      return nil if rate.date.to_date > date
 
-      rate.date.to_date > date ? rate.with(date: date) : rate
+      rate
     end
 
     def save(rate)
-      prices.create!(date: rate.date, currency: currency, price_per_gram: rate.rate.to_d / TROY_OUNCE_GRAMS, source: "provider")
+      date = rate.date.to_date
+      prices.create!(date: date, currency: currency, price_per_gram: rate.rate.to_d / TROY_OUNCE_GRAMS, source: "provider")
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
-      prices.find_by!(date: rate.date, currency: currency)
+      prices.find_by!(date: date, currency: currency)
     end
 
     def remember_failure(date)
