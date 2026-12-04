@@ -287,6 +287,11 @@ Each case below has a test in `test/models/zakat/`.
 | A price entered before the period starts | Used until a newer price is entered. |
 | A day with no balance or price row | The last known value carries forward, as on Sure's balance sheet. |
 | Amounts in another currency | Refused by the calculator; they must be converted at the date being checked first. |
+| No exchange rate on or before a date for an account in another currency | That account is left out of that day and the page shows a warning naming it. The rate is never guessed. |
+| An account is disabled, a draft or being deleted | It is left out. Only active accounts are read. |
+| A bank account is overdrawn | The negative balance lowers net wealth, like a debt. |
+| An investment account holds cash and shares | The cash counts in full (R2); the holdings count at the account's percentage (R5). |
+| A loan has no fixed rate, term or interest rate in Sure | Its monthly payment is unknown, so under the twelve-month rule the full balance is subtracted and a warning is shown (R10). |
 | A hawl ends on the assessment date | Zakat is due on that date, and a new hawl starts the same day. Later hawls end on anniversaries of the first start, so dates do not drift. |
 | A solar hawl starts on 29 February 2024 | It completes on 28 February in 2025, 2026 and 2027, and on 29 February 2028. |
 | Looking back at a date inside a hawl that later broke | The hawl in force on that date is returned, with the day it broke. |
