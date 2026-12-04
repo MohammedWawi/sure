@@ -137,6 +137,19 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     assert_empty none.lines
   end
 
+  test "under the none rule a foreign-currency debt needs no rate and gives no warning" do
+    card = create_account("Euro card", CreditCard.new, currency: "EUR")
+    add_balance(card, @from, cash: 450)
+
+    none = series_for(profile: ZakatProfile.new(family: @family, debt_rule: "none"))
+    full = series_for(profile: ZakatProfile.new(family: @family, debt_rule: "full"))
+
+    assert_equal usd(0), none.on(@from).net
+    assert_empty none.on(@from).lines
+    assert_empty none.warnings
+    assert_equal [ [ :missing_exchange_rate, card.id ] ], full.warnings.map { |warning| [ warning.kind, warning.account_id ] }
+  end
+
   test "the family's saved profile is used by default" do
     @family.create_zakat_profile!(debt_rule: "none")
     card = create_account("Credit card", CreditCard.new)

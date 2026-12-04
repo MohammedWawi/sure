@@ -13,7 +13,9 @@
 #   balance at the percentage the owner could take out.
 # - Debts follow the family's debt rule (R10). Under "twelve_months" a loan
 #   counts at most twelve monthly payments; when the payment is unknown the
-#   full balance is used and a warning is added.
+#   full balance is used and a warning is added. Under "none" debts are left
+#   out before any conversion, so a debt in another currency never warns
+#   about a missing rate it does not need.
 # - Amounts are converted to the family currency at that day's rate (the
 #   latest stored rate on or before the day). An account with no rate is left
 #   out of that day and a warning is added, rather than guessed.
@@ -90,7 +92,10 @@ class Zakat::WealthSeries
 
       accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).filter_map do |account|
         result = classifier.classify(account)
-        [ account, result ] unless result.kind == :exempt
+        next if result.kind == :exempt
+        next if result.kind == :debt && profile.debt_rule == "none"
+
+        [ account, result ]
       end
     end
 
@@ -123,7 +128,6 @@ class Zakat::WealthSeries
       return [] unless owed.positive?
 
       case profile.debt_rule
-      when "none" then []
       when "full" then [ deduction(account, convert.(owed), :full_balance) ]
       else
         return [ deduction(account, convert.(owed), :full_balance) ] if result.treatment == :debt_short_term
