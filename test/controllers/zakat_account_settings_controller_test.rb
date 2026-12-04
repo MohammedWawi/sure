@@ -30,6 +30,36 @@ class ZakatAccountSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_nil @account.reload.zakat_account_setting
   end
 
+  test "a member with full control changes how a shared account counts" do
+    sign_in_member
+    account = accounts(:depository)
+
+    patch zakat_account_setting_url(account), params: { zakat_account_setting: { treatment: "exempt" } }
+
+    assert_redirected_to zakat_path(anchor: "zakat-accounts")
+    assert_equal "exempt", account.reload.zakat_account_setting.treatment
+  end
+
+  test "a read-only member cannot change how a shared account counts" do
+    sign_in_member
+    account = accounts(:credit_card)
+
+    patch zakat_account_setting_url(account), params: { zakat_account_setting: { treatment: "exempt" } }
+
+    assert_redirected_to zakat_path(anchor: "zakat-accounts")
+    assert_equal I18n.t("accounts.not_authorized"), flash[:alert]
+    assert_nil account.reload.zakat_account_setting
+  end
+
+  test "a member cannot change an account not shared with them" do
+    sign_in_member
+
+    patch zakat_account_setting_url(@account), params: { zakat_account_setting: { treatment: "exempt" } }
+
+    assert_redirected_to zakat_path(anchor: "zakat-accounts")
+    assert_nil @account.reload.zakat_account_setting
+  end
+
   test "cannot change another family's account" do
     other = families(:empty).accounts.create!(name: "Other", accountable: Depository.new, balance: 0, currency: "USD")
 
@@ -38,4 +68,10 @@ class ZakatAccountSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_nil other.reload.zakat_account_setting
   end
+
+  private
+    def sign_in_member
+      sign_in @user = users(:family_member)
+      @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    end
 end

@@ -511,7 +511,9 @@ Rails.application.routes.draw do
   resource :zakat, only: :show, controller: "zakat"
   scope "zakat", as: "zakat" do
     resource :profile, only: :update, controller: "zakat_profiles"
-    resources :metal_prices, only: %i[create destroy], controller: "zakat_metal_prices"
+    resources :metal_prices, only: %i[create destroy], controller: "zakat_metal_prices" do
+      post :fetch, on: :collection
+    end
     resources :account_settings, only: :update, controller: "zakat_account_settings", param: :account_id
   end
 

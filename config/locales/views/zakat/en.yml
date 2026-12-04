@@ -6,7 +6,10 @@ en:
       automatic: "%{treatment} (auto)"
       counted: Counted
       debt_rule: By debt rule
-      description: Sure picks a treatment from the account type. Change it when an account is used differently.
+      description: Sure picks a treatment from the account type. Change it when an account is used differently. Only an account's owner, or someone with full control of it, can change how it counts.
+      hidden:
+        one: "%{count} account you can't see is left out of this estimate."
+        other: "%{count} accounts you can't see are left out of this estimate."
       needs_review: Check
       none: There are no active accounts.
       not_counted: Not counted
@@ -44,13 +47,18 @@ en:
       add: Add price
       date: Date
       delete: Delete
-      description: Each day's nisab uses the latest price on or before that day.
+      description: Each day's nisab uses the latest price on or before that day. A missing price is fetched from your exchange rate provider when it quotes gold and silver; you can also enter one.
       metal: Metal
       price_per_gram: Price per gram
       price_resource: price
+      source: Source
+      sources:
+        manual: Entered
+        provider: Fetched
       table_label: Recorded prices
       title: Gold and silver prices
     profile_form:
+      admin_only: Only a family admin can change these settings.
       anniversary_date: Zakat anniversary
       debt_rule: Debts
       debt_rules:
@@ -100,6 +108,11 @@ en:
         message: Enter the date your Zakat year starts below. The estimate appears once it is set.
         title: Set your Zakat anniversary
       paid: Paid for this year
+      price_fetch:
+        no_provider: No exchange rate provider that quotes %{metal} is set up, so the price can't be fetched.
+        retry: Try again
+        skipped: Your exchange rate provider had no %{metal} price in %{currency} for %{date} when it was last asked.
+        unavailable: Your exchange rate provider had no %{metal} price in %{currency} for %{date}.
       remaining: Remaining
       year: Zakat year
       year_value: "%{start} to %{finish}"
@@ -129,6 +142,11 @@ en:
       saved: Price added.
     destroy:
       deleted: Price deleted.
+    fetch:
+      fetched: The %{metal} price for %{date} was fetched from your exchange rate provider.
+      invalid: That price could not be fetched.
+      no_provider: No exchange rate provider that quotes %{metal} is set up.
+      unavailable: Your exchange rate provider had no %{metal} price for %{date}.
   zakat_profiles:
     update:
       saved: Zakat settings saved.

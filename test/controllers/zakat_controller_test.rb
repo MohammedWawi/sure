@@ -1,6 +1,8 @@
 require "test_helper"
 
 class ZakatControllerTest < ActionDispatch::IntegrationTest
+  include ProviderTestHelper
+
   setup do
     sign_in @user = users(:family_admin)
     @family = @user.family
@@ -59,14 +61,75 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat-prices form[action=?]", zakat_metal_prices_path
   end
 
-  test "names the missing gold price" do
+  test "names the missing gold price when no provider quotes metals" do
     @family.zakat_metal_prices.destroy_all
+    ExchangeRate.stubs(:fallback_provider?).returns(true)
 
     get zakat_url
 
     assert_response :success
     assert_select "#zakat-summary", text: /#{Regexp.escape(I18n.t("zakat.summary.missing_price.title", metal: "gold"))}/
+    assert_select "#zakat-summary", text: /#{Regexp.escape(I18n.t("zakat.summary.price_fetch.no_provider", metal: "gold"))}/
+    assert_select "form[action=?]", fetch_zakat_metal_prices_path, count: 0
     assert_select "#zakat-months", count: 0
+  end
+
+  test "fetches a missing gold price from the provider on the first visit and reuses it on the next" do
+    @family.zakat_metal_prices.destroy_all
+    year_start = Zakat::Assessment.new(@family, as_of: Date.current, **@user.zakat_options).year_start
+    provider = stub_metal_provider
+    provider.expects(:fetch_exchange_rate).with(from: "XAU", to: "USD", date: year_start).once
+            .returns(provider_success_response(Provider::ExchangeRateConcept::Rate.new(date: year_start, from: "XAU", to: "USD", rate: 3_110.34768)))
+
+    2.times { get zakat_url }
+
+    assert_response :success
+    assert_select "#zakat-summary", text: /#{Regexp.escape(I18n.t("zakat.summary.missing_price.title", metal: "gold"))}/, count: 0
+    price = @family.reload.zakat_metal_prices.sole
+    assert_equal [ "gold", "provider", year_start ], [ price.metal, price.source, price.date ]
+    assert_in_delta 100, price.price_per_gram, 0.0001
+    assert_select "#zakat-prices td", text: I18n.t("zakat.prices.sources.provider")
+  end
+
+  test "a price the provider cannot give is named, with a retry, and not asked for again on reload" do
+    @family.zakat_metal_prices.destroy_all
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    provider = stub_metal_provider
+    provider.expects(:fetch_exchange_rate).once.returns(provider_error_response(StandardError.new("no data")))
+
+    2.times { get zakat_url }
+
+    assert_response :success
+    assert_select "#zakat-summary", text: /#{Regexp.escape(I18n.t("zakat.summary.missing_price.title", metal: "gold"))}/
+    assert_select "#zakat-summary form[action^=?]", fetch_zakat_metal_prices_path
+    assert_select "#zakat-summary", text: /#{Regexp.escape(I18n.t("zakat.summary.price_fetch.retry"))}/
+    assert_empty @family.reload.zakat_metal_prices
+  end
+
+  test "a member sees only the accounts they may see, and edits only those they control" do
+    sign_in @user = users(:family_member)
+    set_preferences("preview_features_enabled" => true, "zakat_enabled" => true)
+
+    get zakat_url
+
+    assert_response :success
+    assert_select "#zakat-accounts form[action=?]", zakat_account_setting_path(accounts(:depository))
+    assert_select "#zakat-accounts form[action=?]", zakat_account_setting_path(accounts(:credit_card)), count: 0
+    assert_select "#zakat-accounts", text: /#{Regexp.escape(accounts(:credit_card).name)}/
+    assert_select "#zakat-accounts", text: /#{Regexp.escape(accounts(:investment).name)}/, count: 0
+    hidden = @family.accounts.where(status: "active").count - 2
+    assert_select "#zakat-accounts", text: /#{Regexp.escape(I18n.t("zakat.accounts.hidden", count: hidden))}/
+    assert_select "#zakat-profile input[name=?][disabled]", "zakat_profile[anniversary_date]"
+    assert_select "#zakat-profile button[type=submit]", count: 0
+    assert_select "#zakat-profile", text: /#{Regexp.escape(I18n.t("zakat.profile_form.admin_only"))}/
+  end
+
+  test "an admin edits every account they own and the family settings" do
+    get zakat_url
+
+    assert_select "#zakat-accounts form[action=?]", zakat_account_setting_path(accounts(:investment))
+    assert_select "#zakat-profile button[type=submit]"
+    assert_select "#zakat-accounts", text: /#{Regexp.escape(I18n.t("zakat.accounts.hidden.one", count: 1))}/, count: 0
   end
 
   test "the nav shows Zakat only with preview access and Zakat turned on" do
@@ -81,5 +144,12 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   private
     def set_preferences(values)
       @user.update!(preferences: (@user.reload.preferences || {}).merge(values))
+    end
+
+    def stub_metal_provider
+      provider = mock
+      ExchangeRate.stubs(:provider).returns(provider)
+      ExchangeRate.stubs(:fallback_provider?).returns(false)
+      provider
     end
 end

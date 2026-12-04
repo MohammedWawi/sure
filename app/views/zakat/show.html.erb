@@ -15,8 +15,8 @@
       <%= render "zakat/months", assessment: @assessment if @assessment.months.any? %>
     <% end %>
 
-    <%= render "zakat/accounts", assessment: @assessment %>
-    <%= render "zakat/profile_form", profile: @profile %>
+    <%= render "zakat/accounts", assessment: @assessment, editable_account_ids: @editable_account_ids, hidden_accounts_count: @hidden_accounts_count %>
+    <%= render "zakat/profile_form", profile: @profile, editable: @profile_editable %>
     <%= render "zakat/prices", prices: @prices, new_price: @new_price %>
 
     <p class="text-xs text-secondary"><%= t(".disclaimer") %></p>

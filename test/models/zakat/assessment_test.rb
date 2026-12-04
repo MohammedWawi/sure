@@ -136,6 +136,18 @@ class Zakat::AssessmentTest < ActiveSupport::TestCase
     assert_equal [ :due, Date.new(2028, 2, 29) ], [ result.status, result.hawl.end_date ]
   end
 
+  test "an accounts scope limits the figure and the treatments to those accounts" do
+    create_account("Savings", Depository.new).then { |savings| add_balance(savings, Date.new(2025, 1, 1), 6_000) }
+
+    everything = assess(DUE_DATE)
+    only_checking = Zakat::Assessment.new(@family.reload, as_of: DUE_DATE, accounts: @family.accounts.where(id: @checking.id)).result
+
+    assert_equal [ usd(16_000), usd(10_000) ], [ everything.net, only_checking.net ]
+    assert_equal [ "Checking", "Savings" ], everything.accounts.map(&:account_name)
+    assert_equal [ "Checking" ], only_checking.accounts.map(&:account_name)
+    assert_equal [ "Checking" ], only_checking.lines.map(&:label)
+  end
+
   test "debts and account treatments come through from the wealth series" do
     card = create_account("Credit card", CreditCard.new)
     add_balance(card, Date.new(2025, 1, 1), 1_000)

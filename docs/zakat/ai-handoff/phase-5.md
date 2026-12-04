@@ -20,7 +20,19 @@ and edits the Phase 2 tables.
 table. `ZakatHelper` holds the presentation logic: treatment options, labels, rule pills and chart
 data. Strings are in `config/locales/views/zakat/en.yml`.
 
-All writes go through `Current.family`, so another family's account or price returns 404.
+All writes go through `Current.family`, so another family's account or price returns 404. Inside
+the family, see "Review fixes" below for who may see and change what.
+
+## Review fixes (same pull request)
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Prices fetched on demand | `Zakat::MetalPriceFetcher`, `Family#zakat_assessment(fetch_prices: true)` | When the result is `:missing_price`, the fetcher asks `ExchangeRate.provider` for XAU or XAG in the family currency on `price_problem_on`, divides by 31.1034768 g per troy ounce, and saves a `ZakatMetalPrice` with `source: "provider"`. The assessment is then worked out again (up to 3 fetches per page view). A price already in the table, or an XAU/XAG rate stored in `exchange_rates` in the last 5 days, is used without a call. |
+| When the provider can't help | `Result#price_fetch`, `zakat/_summary`, `POST /zakat/metal_prices/fetch` | The outcome is `:no_provider` (no provider, or the keyless Frankfurter fallback, which has no metals), `:unavailable` (error or a quote not above zero) or `:skipped` (failed in the last hour, remembered in `Rails.cache`). The page names the missing price and shows **Try again** for the last two; the retry action fetches with `force: true`. |
+| Accounts in view | `Zakat::Assessment` and `Zakat::WealthSeries` take `accounts:` | `Family#zakat_assessment(user:)` passes `user.accessible_accounts`, so the figure, the lines and the treatment table cover only what the viewer may see. The cache key includes a digest of those account ids. The page says how many active accounts are left out. |
+| Who may edit | `ZakatAccountSettingsController`, `ZakatProfilesController` | A treatment change goes through `require_account_permission!(account, :write)` (`AccountPolicy#update?`: owner or full control); other viewers see the treatment as text. The profile uses `require_admin!`; non-admins see the fields disabled. |
+
+Not changed: any member can still add or delete a metal price.
 
 ## Tests
 
@@ -38,8 +50,20 @@ All writes go through `Current.family`, so another family's account or price ret
   - Change an account's treatment.
   - Set the anniversary, then add a gold price and see the estimate appear.
 
+- `test/models/zakat/metal_price_fetcher_test.rb` stubs `ExchangeRate.provider`:
+  - an empty table saves the ounce quote per gram
+  - a second fetch asks nothing
+  - the nearest trading day, a stored rate, silver as XAG
+  - an error is remembered and a forced retry asks again
+  - the keyless fallback is never asked
+- `test/models/family/zakat_assessable_test.rb`: each member's figure covers their own accounts, a
+  new share changes the cached result, and `fetch_prices` returns the fresh result.
+- The controller tests cover the first visit fetching and the second visit not calling, the retry
+  button and action, a member's view (shared accounts only, read-only treatment as text, disabled
+  profile), and denied edits leaving the records unchanged.
+
 ```bash
-docker exec -w /workspace sure-main_devcontainer-app-1 bash -lc 'bin/rails test test/controllers/zakat*_test.rb test/system/zakat_page_test.rb'
+docker exec -w /workspace sure-main_devcontainer-app-1 bash -lc 'bin/rails test test/models/zakat test/models/family/zakat_assessable_test.rb test/controllers/zakat*_test.rb test/system/zakat_page_test.rb'
 ```
 
 ## Gotchas

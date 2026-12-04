@@ -1,8 +1,14 @@
 class ZakatAccountSettingsController < ApplicationController
+  include AccountAuthorizable
+
   before_action :require_preview_features!
 
+  # How an account counts is an edit of the account, so it follows the
+  # account's own permissions: its owner and full-control members.
   def update
     account = Current.family.accounts.find(params[:account_id])
+    return unless require_account_permission!(account, :write, redirect_path: zakat_path(anchor: "zakat-accounts"))
+
     setting = account.zakat_account_setting || account.build_zakat_account_setting
 
     if setting.update(setting_params)

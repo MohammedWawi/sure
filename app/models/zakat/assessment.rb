@@ -13,18 +13,29 @@
 # Nothing is stored: every call reads the current balances, prices and
 # payments, so the result follows added, edited, deleted and imported entries.
 # Family#zakat_assessment caches the result until the family's data changes.
+#
+# `accounts` limits the assessment to a scope of the family's accounts: a
+# viewer's assessment covers only the accounts they may see, as the rest of
+# Sure does, so a private account's balance never shows in another member's
+# figure.
 class Zakat::Assessment
   # status: :not_set_up, :missing_price, :invalid_price, :below_nisab,
   # :hawl_incomplete or :due.
   #
   # Amounts are Money in `currency`, or nil when they cannot be worked out
   # (not set up, or no usable metal price). `price_problem_on` is the first
-  # day without a usable price when the status is about the price.
+  # day without a usable price when the status is about the price, and
+  # `price_fetch` the Zakat::MetalPriceFetcher::Outcome of the attempt to
+  # fetch it, when one was made and failed.
   Result = Data.define(
     :status, :as_of, :currency, :options, :anniversary_date, :year_start, :due_date, :hawl,
     :lines, :net, :nisab, :price_per_gram, :price_problem_on, :amount_if_due, :due, :paid, :remaining,
-    :steps, :events, :warnings, :needs_review, :accounts, :months
+    :steps, :events, :warnings, :needs_review, :accounts, :months, :price_fetch
   ) do
+    def initialize(price_fetch: nil, **rest)
+      super
+    end
+
     def set_up?
       status != :not_set_up
     end
@@ -58,13 +69,14 @@ class Zakat::Assessment
     end
   end
 
-  attr_reader :family, :as_of, :options, :profile
+  attr_reader :family, :as_of, :options, :profile, :accounts
 
-  def initialize(family, as_of: Date.current, profile: family.zakat_profile, **options)
+  def initialize(family, as_of: Date.current, profile: family.zakat_profile, accounts: family.accounts, **options)
     @family = family
     @as_of = as_of
     @options = Zakat::Rules.resolve_options(options)
     @profile = profile
+    @accounts = accounts
   end
 
   def result
@@ -93,7 +105,7 @@ class Zakat::Assessment
   end
 
   def series
-    @series ||= Zakat::WealthSeries.new(family, from: year_start, to: as_of, profile: profile)
+    @series ||= Zakat::WealthSeries.new(family, from: year_start, to: as_of, profile: profile, accounts: accounts)
   end
 
   def price_series
@@ -218,7 +230,7 @@ class Zakat::Assessment
       @account_treatments ||= begin
         classifier = Zakat::AccountClassifier.new(profile: profile)
 
-        family.accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).map do |account|
+        accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).map do |account|
           classification = classifier.classify(account)
 
           AccountTreatment.new(

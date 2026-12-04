@@ -11,6 +11,15 @@
                      currency: assessment.currency,
                      date: format_date(assessment.price_problem_on)),
           variant: :warning) %>
+    <% if (fetch = assessment.price_fetch) %>
+      <div class="flex flex-wrap items-center gap-3 text-sm text-secondary">
+        <p><%= t(".price_fetch.#{fetch.status}", metal: zakat_metal_label(fetch.metal), currency: fetch.currency, date: format_date(fetch.date)) %></p>
+        <% if fetch.retryable? %>
+          <%= render DS::Button.new(text: t(".price_fetch.retry"), variant: :outline, size: :sm,
+                href: fetch_zakat_metal_prices_path(metal: fetch.metal, date: fetch.date.iso8601), method: :post) %>
+        <% end %>
+      </div>
+    <% end %>
   <% else %>
     <div>
       <p class="text-sm text-secondary"><%= t(".#{assessment.status}.label") %></p>

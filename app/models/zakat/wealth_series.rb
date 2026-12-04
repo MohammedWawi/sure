@@ -31,9 +31,11 @@ class Zakat::WealthSeries
 
   INVESTMENT_TREATMENTS = %i[investment_full investment_partial].freeze
 
-  attr_reader :family, :from, :to, :profile, :currency
+  attr_reader :family, :from, :to, :profile, :currency, :accounts
 
-  def initialize(family, from:, to:, profile: family.zakat_profile)
+  # `accounts` is the scope of the family's accounts to read, by default all
+  # of them; a viewer's assessment passes the accounts they may see.
+  def initialize(family, from:, to:, profile: family.zakat_profile, accounts: family.accounts)
     raise ArgumentError, "from must be on or before to" if from > to
 
     @family = family
@@ -41,6 +43,7 @@ class Zakat::WealthSeries
     @to = to
     @profile = profile || ZakatProfile.new(family: family)
     @currency = family.primary_currency_code
+    @accounts = accounts
   end
 
   # { date => Day } for every day in the range.
@@ -85,7 +88,7 @@ class Zakat::WealthSeries
     def counted_accounts
       classifier = Zakat::AccountClassifier.new(profile: profile)
 
-      family.accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).filter_map do |account|
+      accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).filter_map do |account|
         result = classifier.classify(account)
         [ account, result ] unless result.kind == :exempt
       end

@@ -19,6 +19,7 @@
       <% table.with_column(t(".date")) { |price| format_date(price.date) } %>
       <% table.with_column(t(".metal")) { |price| zakat_metal_label(price.metal).capitalize } %>
       <% table.with_column(t(".price_per_gram"), numeric: true) { |price| format_money(price.price_per_gram_money) } %>
+      <% table.with_column(t(".source")) { |price| t(".sources.#{price.source}") } %>
       <% table.with_column("", align: :right) do |price| %>
         <%= render DS::Button.new(
               text: t(".delete"),

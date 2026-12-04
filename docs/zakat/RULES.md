@@ -263,9 +263,16 @@ property and unclassified Other assets are flagged for the user to confirm.
   does it.
 - Amounts in other currencies are converted to the family currency using the exchange rate of
   **the day being checked**, not today's rate.
-- The price per gram of the chosen metal comes from the user, by date (later, possibly a price
-  provider). It is the only outside data used. Without a price above zero, the estimate is withheld
-  rather than guessed.
+- The price per gram of the chosen metal is the only outside data used. When the day the estimate
+  needs has no price, Sure asks its exchange rate provider for that day's gold (XAU) or silver (XAG)
+  quote in the family currency, divides the troy ounce by 31.1034768 into grams, and saves it, so
+  it is asked once. A user can also enter a price by date. Without a price above zero (no provider
+  that quotes metals, or no answer), the estimate is withheld rather than guessed, and the page
+  names the missing price.
+- Each member sees an estimate over **the accounts they may see** in Sure. An account that is not
+  shared with them is left out of their figure and their list. How an account counts can be changed
+  by its owner and by members with full control of it; the family's anniversary, jewellery rule and
+  debt rule by family admins.
 - Zakat results are **not stored**. They are worked out from the records each time the page is
   opened, so they always follow added, edited, deleted and imported entries, including old ones.
   The result is cached only until a sync finishes or a Zakat input (profile, account treatment,
@@ -327,7 +334,8 @@ These cases are listed on the Zakat page as well.
 - **A madhhab preset.** One choice that sets the year, hawl method and nisab metal together for a
   school, while still allowing each to be changed.
 - **The Shāfiʿī view on debts** (R10) as a further choice.
-- **Automatic gold and silver prices** from a price provider instead of manual entry.
+- **A dedicated metals price source**, so prices are fetched when the exchange rate provider in
+  use does not quote gold and silver (the keyless default does not).
 - **Per-person Zakat** inside one family, for members who pay separately.
 
 ## Sources

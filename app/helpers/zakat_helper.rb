@@ -18,6 +18,15 @@ module ZakatHelper
     account.source == :user ? account.treatment.to_s : "auto"
   end
 
+  # The current treatment as text, for a viewer who may not change it.
+  def zakat_treatment_text(account)
+    if account.source == :user
+      zakat_treatment_label(account.treatment)
+    else
+      t("zakat.accounts.automatic", treatment: zakat_treatment_label(account.default_treatment))
+    end
+  end
+
   def zakat_percent_editable?(account)
     PERCENT_TREATMENTS.include?(account.treatment)
   end

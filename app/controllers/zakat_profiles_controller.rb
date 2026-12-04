@@ -1,5 +1,8 @@
 class ZakatProfilesController < ApplicationController
   before_action :require_preview_features!
+  # The profile is the whole family's: its anniversary and rules change every
+  # member's figure, so only an admin edits it.
+  before_action :require_admin!
 
   def update
     profile = Current.family.zakat_profile || Current.family.build_zakat_profile

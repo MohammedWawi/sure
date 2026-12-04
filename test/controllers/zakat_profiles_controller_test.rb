@@ -33,6 +33,18 @@ class ZakatProfilesControllerTest < ActionDispatch::IntegrationTest
     assert_equal "twelve_months", @family.zakat_profile.reload.debt_rule
   end
 
+  test "only a family admin changes the family's settings" do
+    sign_in member = users(:family_member)
+    member.update!(preferences: (member.preferences || {}).merge("preview_features_enabled" => true))
+
+    patch zakat_profile_url, params: { zakat_profile: { anniversary_date: "2026-04-10", debt_rule: "none" } }
+
+    assert_redirected_to accounts_path
+    assert_equal I18n.t("shared.require_admin"), flash[:alert]
+    profile = @family.zakat_profile.reload
+    assert_equal [ Date.new(2026, 3, 1), "twelve_months" ], [ profile.anniversary_date, profile.debt_rule ]
+  end
+
   test "requires preview access" do
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false))
 

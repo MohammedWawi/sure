@@ -1,18 +1,21 @@
-<%# locals: (profile:) %>
+<%# locals: (profile:, editable: true) %>
 <section id="zakat-profile" class="space-y-3">
   <div>
     <h2 class="text-lg font-medium text-primary"><%= t(".title") %></h2>
     <p class="text-sm text-secondary"><%= t(".description") %></p>
+    <% unless editable %>
+      <p class="text-sm text-secondary"><%= t(".admin_only") %></p>
+    <% end %>
   </div>
 
   <%= render DS::Card.new do %>
     <%= styled_form_with model: profile, url: zakat_profile_path, method: :patch, scope: :zakat_profile, class: "space-y-4" do |form| %>
-      <%= form.date_field :anniversary_date, label: t(".anniversary_date"), required: true %>
+      <%= form.date_field :anniversary_date, label: t(".anniversary_date"), required: true, disabled: !editable %>
       <%= form.select :jewelry_rule, ZakatProfile::JEWELRY_RULES.map { |rule| [ t(".jewelry_rules.#{rule}"), rule ] },
-            { label: t(".jewelry_rule") } %>
+            { label: t(".jewelry_rule") }, { disabled: !editable } %>
       <%= form.select :debt_rule, ZakatProfile::DEBT_RULES.map { |rule| [ t(".debt_rules.#{rule}"), rule ] },
-            { label: t(".debt_rule") } %>
-      <%= form.submit t(".save") %>
+            { label: t(".debt_rule") }, { disabled: !editable } %>
+      <%= form.submit t(".save") if editable %>
     <% end %>
   <% end %>
 </section>
