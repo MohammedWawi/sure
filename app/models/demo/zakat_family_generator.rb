@@ -1,8 +1,17 @@
 # A small family built to show the Zakat page: cash in two currencies, a
 # brokerage account, a 401(k), a home with its mortgage and a credit card,
 # with two years of entries, so every rule the page applies has an account
-# to apply it to. Everything is deterministic and offline: exchange rates and
-# security prices are written here rather than fetched.
+# to apply it to.
+#
+# Exchange rates and security prices are shared by every family, so the demo
+# writes neither. Its two funds are demo-only offline securities, unique to
+# the family, with their own prices. The Euro account converts at the EUR/USD
+# rates already stored; with a rate provider set up, those are imported first
+# as an account sync would. Without any, the page warns that the rate is
+# missing.
+#
+# The whole run is one transaction: if any step fails nothing is kept, so the
+# same email can be used again.
 #
 #   bin/rails zakat:demo            # or Demo::ZakatFamilyGenerator.new.generate!
 #
@@ -22,15 +31,18 @@ class Demo::ZakatFamilyGenerator
   end
 
   def generate!
-    Family.transaction do
+    import_exchange_rates
+
+    ActiveRecord::Base.transaction(requires_new: true) do
       @family = create_family_and_user!
+      create_securities!
       create_accounts!
       create_entries!
-      create_market_data!
+      create_security_prices!
       create_zakat_inputs!
+      materialize_balances!
     end
 
-    materialize_balances!
     @family
   end
 
@@ -96,9 +108,9 @@ class Demo::ZakatFamilyGenerator
         transaction!(@credit_card, -850, "Card payment", month.change(day: 25))
       end
 
-      trade!(@brokerage, security("VTI", "Vanguard Total Stock Market ETF"), 50, 200, start_date + 7)
-      trade!(@brokerage, security("VTI", "Vanguard Total Stock Market ETF"), 10, 215, start_date + 1.year)
-      trade!(@retirement, security("BND", "Vanguard Total Bond Market ETF"), 150, 72, start_date + 10)
+      trade!(@brokerage, @stock_fund, 50, 200, start_date + 7)
+      trade!(@brokerage, @stock_fund, 10, 215, start_date + 1.year)
+      trade!(@retirement, @bond_fund, 150, 72, start_date + 10)
     end
 
     def each_month
@@ -137,29 +149,38 @@ class Demo::ZakatFamilyGenerator
       account.entries.create!(
         entryable: Trade.new(security: security, qty: qty, price: price, currency: account.currency),
         amount: -(qty * price),
-        name: "Buy #{qty} #{security.ticker}",
+        name: "Buy #{qty} #{security.name}",
         currency: account.currency,
         date: date
       )
     end
 
-    def security(ticker, name)
-      Security.find_or_create_by!(ticker: ticker, exchange_operating_mic: nil) { |security| security.name = name; security.country_code = "US" }
+    # Offline, so no provider is asked for their prices, and named after the
+    # family, so no other family holds them.
+    def create_securities!
+      @stock_fund = demo_security!("STOCK", "Demo Stock Index Fund")
+      @bond_fund = demo_security!("BOND", "Demo Bond Index Fund")
     end
 
-    # Monthly rates and prices, each a little higher than the last, so the
-    # chart has a shape and the EUR account converts on every day.
-    def create_market_data!
+    def demo_security!(kind, name)
+      Security.create!(ticker: "ZAKAT-DEMO-#{family.id}-#{kind}".upcase, name: name, offline: true)
+    end
+
+    # Monthly prices, each a little higher than the last, so the chart has a
+    # shape.
+    def create_security_prices!
       each_month.with_index do |month, index|
-        ExchangeRate.find_or_create_by!(from_currency: "EUR", to_currency: "USD", date: month) { |rate| rate.rate = 1.08 + (index * 0.002) }
-        price!("VTI", month, 200 + (index * 1.5))
-        price!("BND", month, 72 + (index * 0.2))
+        @stock_fund.prices.create!(date: month, price: 200 + (index * 1.5), currency: "USD")
+        @bond_fund.prices.create!(date: month, price: 72 + (index * 0.2), currency: "USD")
       end
     end
 
-    def price!(ticker, date, price)
-      security = Security.find_by!(ticker: ticker, exchange_operating_mic: nil)
-      Security::Price.find_or_create_by!(security: security, date: date, currency: "USD") { |row| row.price = price }
+    # Real rates from the configured provider, the same rows an account sync
+    # stores. Best effort: the demo is still built without them.
+    def import_exchange_rates
+      ExchangeRate.import_provider_rates(from: "EUR", to: "USD", start_date: start_date, end_date: today)
+    rescue StandardError => e
+      Rails.logger.warn("Zakat demo: EUR/USD rates not imported: #{e.message}")
     end
 
     def create_zakat_inputs!
