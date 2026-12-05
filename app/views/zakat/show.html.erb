@@ -1,33 +1,26 @@
-<div class="space-y-6 pb-6 lg:pb-12">
-  <header>
-    <div class="flex items-center gap-2">
-      <h1 class="text-2xl font-semibold text-primary"><%= t(".title") %></h1>
-      <%= render DS::Pill.new(label: t("shared.preview"), size: :md) %>
+<% content_for :page_header do %>
+  <header class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div class="space-y-1">
+      <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+      <p class="text-sm lg:text-base text-secondary"><%= t(".subtitle") %></p>
     </div>
-    <p class="text-sm text-secondary mt-1"><%= t(".subtitle") %></p>
+    <div class="flex items-center gap-2">
+      <%= render DS::Link.new(text: t(".settings"), href: settings_zakat_path, variant: :outline, icon: "settings-2") %>
+      <%= render DS::Button.new(text: t(".recalculate"), href: zakat_evaluation_path, method: :post, variant: :secondary, icon: "refresh-cw") %>
+    </div>
   </header>
+<% end %>
 
-  <% if @zakat_enabled %>
-    <%= render "zakat/summary", assessment: @assessment %>
-
-    <% if @assessment.set_up? %>
-      <%= render "zakat/calculation", assessment: @assessment %>
-      <%= render "zakat/months", assessment: @assessment if @assessment.months.any? %>
-    <% end %>
-
-    <%= render "zakat/accounts", assessment: @assessment, editable_account_ids: @editable_account_ids, hidden_accounts_count: @hidden_accounts_count %>
-    <%= render "zakat/profile_form", profile: @profile, editable: @profile_editable %>
-    <%= render "zakat/prices", prices: @prices, new_price: @new_price %>
-
-    <p class="text-xs text-secondary">
-      <%= t(".disclaimer") %>
-      <%= link_to t(".rules_link"), rules_zakat_path, class: "text-link underline" %>
-    </p>
-  <% else %>
-    <%= render DS::EmptyState.new(icon: "hand-coins", title: t(".off.title"), description: t(".off.description")) do |empty_state| %>
-      <% empty_state.with_action do %>
-        <%= render DS::Link.new(text: t(".off.action"), href: settings_preferences_path, variant: :primary) %>
-      <% end %>
-    <% end %>
-  <% end %>
-</div>
+<% if @evaluation.nil? %>
+  <%= render DS::EmptyState.new(icon: "hourglass", title: t(".calculating_title"), description: t(".calculating_description")) %>
+<% else %>
+  <div class="space-y-6">
+    <%= render "zakat/summary", evaluation: @evaluation %>
+    <%= render "zakat/months", evaluation: @evaluation if @evaluation.months.any? %>
+    <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>
+    <%= render "zakat/completed", evaluation: @evaluation %>
+    <%= render "zakat/hawls", evaluation: @evaluation %>
+    <%= render "zakat/accounts", evaluation: @evaluation %>
+    <%= render "zakat/basis", evaluation: @evaluation %>
+  </div>
+<% end %>

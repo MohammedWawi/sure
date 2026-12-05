@@ -1,0 +1,63 @@
+---
+en:
+  settings:
+    zakat:
+      show:
+        page_title: Zakat
+        zakat_title: Zakat
+        zakat_subtitle: Track your hawl and the Zakat due on your own accounts. Each member of the family is assessed on their own.
+        enabled: Calculate Zakat for me
+        enabled_hint: Sure follows your daily balances and works out when a hawl starts, breaks and completes.
+        see_results: See my Zakat
+        calculation_title: Calculation
+        calculation_subtitle: How your nisab, hawl and Zakat are worked out. Changes apply to your whole history.
+        nisab_metal:
+          label: Nisab metal
+          gold: Gold (85 g)
+          silver: Silver (595 g)
+        year_type:
+          label: Year
+          lunar: Lunar year (354 days, 2.5%)
+          solar: Solar year (365 days, 2.577%)
+        hawl_method:
+          label: Hawl continuity
+          continuous: Wealth must stay at or above nisab every day of the hawl
+          start_end: Only the start and the end of the hawl are checked
+        zakat_base:
+          label: Zakat is due on
+          end_value: Wealth on the day the hawl completes
+          minimum: Lowest wealth during the hawl
+        currency:
+          label: Calculation currency
+        ownership_basis:
+          label: Shared accounts
+          finance_members: Split equally between the owner and members who include the account in their finances
+          all_members: Split equally between the owner and every member it is shared with
+        prices_note: Gold and silver prices come from the market data provider each day. You never type them in.
+        assets_title: Assets
+        assets_subtitle: Drag an account between the columns, or use its button. Set how much of a counted asset is zakatable.
+        liabilities_title: Debts
+        liabilities_subtitle: Choose which debts are deducted from your zakatable wealth.
+      board:
+        asset:
+          "true": Counted for Zakat
+          "false": Not counted
+        liability:
+          "true": Deducted
+          "false": Not deducted
+        drop_here: Drop an account here
+      account_card:
+        shared: Shared · 1/%{owners}
+        percent: Zakatable
+        move:
+          asset:
+            "true": Count it
+            "false": Don't count it
+          liability:
+            "true": Deduct it
+            "false": Don't deduct it
+      update:
+        saved: Zakat settings saved.
+    zakat_accounts:
+      update:
+        saved: "%{account} updated for Zakat."

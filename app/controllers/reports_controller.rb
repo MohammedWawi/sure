@@ -4,7 +4,7 @@ class ReportsController < ApplicationController
   SIGN_AGNOSTIC_EXPENSE_KINDS = %w[loan_payment investment_contribution].freeze
 
   # Bump when the body's markup changes, so a deploy never serves the old one.
-  REPORT_BODY_CACHE_VERSION = 6
+  REPORT_BODY_CACHE_VERSION = 7
   # Every parameter the body is built from, as a background rebuild repeats
   # it and as part of the cache key: the period, the tag and entry filters,
   # the breakdown's sort and the trend chart's selection.
@@ -328,7 +328,14 @@ class ReportsController < ApplicationController
     # collapse state are left out: they are applied when the page is served.
     def report_member_version
       user = Current.user
-      [ user.reports_biggest_expenses_limit, user.preview_features_enabled?, user.role ].join(",")
+      [ user.reports_biggest_expenses_limit, user.preview_features_enabled?, user.role, user.zakat_enabled? ].join(",")
+    end
+
+    # The member's own stored Zakat result, shown only while Zakat is on.
+    def zakat_evaluation
+      return @zakat_evaluation if defined?(@zakat_evaluation)
+
+      @zakat_evaluation = (Current.user.zakat_evaluation if Current.user.zakat_enabled?)
     end
 
     # Everything the body is drawn from: the family's data (a completed sync,
@@ -346,6 +353,7 @@ class ReportsController < ApplicationController
         family.budgets.maximum(:updated_at)&.to_f,
         BudgetCategory.joins(:budget).where(budgets: { family_id: family.id }).maximum(:updated_at)&.to_f,
         accessible_accounts.map(&:updated_at).max&.to_f,
+        Current.user.zakat_evaluation&.evaluated_at&.to_f,
         @start_date, @end_date, Date.current
       ].join("|"))
     end
@@ -427,6 +435,14 @@ class ReportsController < ApplicationController
           header_partial: "reports/biggest_expenses_limit",
           header_locals: { limit: @biggest_expenses_limit },
           visible: @has_accounts && @biggest_expenses.any?,
+          collapsible: true
+        },
+        {
+          key: "zakat",
+          title: "reports.zakat.title",
+          partial: "reports/zakat",
+          locals: { evaluation: zakat_evaluation, period: @start_date..@end_date },
+          visible: zakat_evaluation.present?,
           collapsible: true
         }
       ]

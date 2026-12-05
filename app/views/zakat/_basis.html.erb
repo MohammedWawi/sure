@@ -1,0 +1,11 @@
+<%# locals: (evaluation:) %>
+<section class="bg-container rounded-xl shadow-border-xs p-4 space-y-2" aria-labelledby="zakat-basis-title">
+  <h2 id="zakat-basis-title" class="text-sm font-medium text-primary"><%= t(".title") %></h2>
+  <%= render DS::DetailRow.new(label: t("settings.zakat.show.nisab_metal.label"), value: t("settings.zakat.show.nisab_metal.#{evaluation.setting(:nisab_metal)}")) %>
+  <%= render DS::DetailRow.new(label: t("settings.zakat.show.year_type.label"), value: t("settings.zakat.show.year_type.#{evaluation.setting(:year_type)}")) %>
+  <%= render DS::DetailRow.new(label: t("settings.zakat.show.hawl_method.label"), value: t("settings.zakat.show.hawl_method.#{evaluation.setting(:hawl_method)}")) %>
+  <%= render DS::DetailRow.new(label: t("settings.zakat.show.zakat_base.label"), value: t("settings.zakat.show.zakat_base.#{evaluation.setting(:zakat_base)}")) %>
+  <%= render DS::DetailRow.new(label: t("settings.zakat.show.ownership_basis.label"), value: t("settings.zakat.show.ownership_basis.#{evaluation.setting(:ownership_basis)}")) %>
+  <%= render DS::DetailRow.new(label: t("settings.zakat.show.currency.label"), value: evaluation.currency) %>
+  <p class="text-xs text-subdued pt-2"><%= t(".disclaimer") %></p>
+</section>

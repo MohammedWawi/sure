@@ -28,6 +28,7 @@ en:
       rules_label: Rules
       mcp_label: MCP
       security_label: Security
+      zakat_label: Zakat
       self_hosting_label: Self-Hosting
       sso_providers_label: SSO Providers
       statement_vault_label: Statement Vault

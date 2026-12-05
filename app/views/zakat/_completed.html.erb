@@ -1,0 +1,16 @@
+<%# locals: (evaluation:) %>
+<% completed = evaluation.completed_hawls.reverse %>
+<section aria-labelledby="zakat-completed-title" class="space-y-2">
+  <h2 id="zakat-completed-title" class="text-base font-medium text-primary"><%= t(".title") %></h2>
+  <% if completed.empty? %>
+    <p class="text-sm text-secondary"><%= t(".none") %></p>
+  <% else %>
+    <%= render DS::Table.new(rows: completed, label: t(".title")) do |table| %>
+      <% table.with_column(t(".due_on")) { |hawl| format_date(hawl.ends_on) } %>
+      <% table.with_column(t(".started_on")) { |hawl| format_date(hawl.started_on) } %>
+      <% table.with_column(t(".base"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.base_money) } %>
+      <% table.with_column(t(".rate"), numeric: true) { |hawl| number_to_percentage(hawl.rate * 100, precision: 3, strip_insignificant_zeros: true) } %>
+      <% table.with_column(t(".zakat"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.zakat_amount_money) } %>
+    <% end %>
+  <% end %>
+</section>

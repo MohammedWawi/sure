@@ -1,0 +1,38 @@
+<%# locals: (evaluation:) %>
+<section aria-labelledby="zakat-hawls-title" class="space-y-2">
+  <div class="space-y-1">
+    <h2 id="zakat-hawls-title" class="text-base font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-sm text-secondary"><%= t(".subtitle") %></p>
+  </div>
+  <% if evaluation.hawls.empty? %>
+    <p class="text-sm text-secondary"><%= t(".none") %></p>
+  <% else %>
+    <%= render DS::Table.new(rows: evaluation.hawls.reverse, label: t(".title")) do |table| %>
+      <% table.with_column(t(".status")) do |hawl| %>
+        <%= render DS::Pill.new(label: t(".statuses.#{hawl.status}"), tone: { "running" => :amber, "completed" => :green, "broken" => :gray }[hawl.status], size: :sm) %>
+      <% end %>
+      <% table.with_column(t(".started")) { |hawl| format_date(hawl.started_on) } %>
+      <% table.with_column(t(".start_check"), numeric: true, class: "privacy-sensitive") do |hawl| %>
+        <%= t(".versus", wealth: format_money(hawl.start_wealth_money), nisab: format_money(hawl.start_nisab_money)) %>
+      <% end %>
+      <% table.with_column(t(".ended")) do |hawl| %>
+        <%= hawl.broken? ? format_date(hawl.stopped_on) : format_date(hawl.ends_on) %>
+      <% end %>
+      <% table.with_column(t(".why")) do |hawl| %>
+        <% if hawl.broken? %>
+          <%= t(".reasons.#{hawl.stop_reason}") %>
+          <% if hawl.stop_wealth && hawl.stop_nisab %>
+            <span class="text-secondary privacy-sensitive">(<%= t(".versus", wealth: format_money(hawl.stop_wealth_money), nisab: format_money(hawl.stop_nisab_money)) %>)</span>
+          <% end %>
+        <% elsif hawl.completed? %>
+          <%= t(".reasons.completed") %>
+        <% else %>
+          <%= t(".reasons.running", count: hawl.days_left) %>
+        <% end %>
+      <% end %>
+      <% table.with_column(t(".lowest"), numeric: true, class: "privacy-sensitive") do |hawl| %>
+        <%= t(".lowest_on", amount: format_money(hawl.minimum_wealth_money), date: format_date(hawl.minimum_on)) %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

@@ -7,6 +7,20 @@ module ApplicationHelper
     Ai.available?(feature, family: Current.family, user: Current.user)
   end
 
+  # Whether the member's own AI switch is all that stands between them and the feature.
+  def ai_feature_needs_user_switch?(feature)
+    Ai.availability(feature, family: Current.family, user: Current.user).reason == :user_disabled
+  end
+
+  # A stored failure is a router reason or a fixed code, never provider text.
+  # The reason gets the same sentence the guard would have shown.
+  def ai_failure_message(suggestion)
+    reason = suggestion.error.to_s
+    return Ai::Availability.unavailable(:bill_setup, reason).message_for(Current.user) if I18n.exists?("ai.availability.#{reason}.member", :en)
+
+    t("shared.ai_suggestion_failure.generation_failed")
+  end
+
   def product_name
     Rails.configuration.x.product_name
   end
@@ -172,22 +186,6 @@ module ApplicationHelper
         icon_custom: false,
         active: page_active?(portfolio_path),
         desktop_only: true
-      }
-    )
-  end
-
-  # The Zakat estimate. Preview-gated, and shown only to users who turned on
-  # Show Zakat in Preferences, since Zakat applies to Muslim households only.
-  def zakat_nav_item
-    return nil unless Current.user&.zakat_enabled?
-
-    preview_gated_nav_item(
-      {
-        name: t("layouts.application.nav.zakat"),
-        path: zakat_path,
-        icon: "hand-coins",
-        icon_custom: false,
-        active: page_active?(zakat_path)
       }
     )
   end

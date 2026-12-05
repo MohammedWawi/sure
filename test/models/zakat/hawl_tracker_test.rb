@@ -2,157 +2,118 @@ require "test_helper"
 
 class Zakat::HawlTrackerTest < ActiveSupport::TestCase
   START = Date.new(2025, 1, 1)
-  GOLD_PRICE = Money.new(100, "USD") # nisab = 85 g × $100 = $8,500
+  NISAB = 1_000
 
-  # Each scenario is a daily wealth series given as [first_day, last_day, amount]
-  # segments counted from START, and the expected outcome for each method.
-  SCENARIOS = {
-    "always above nisab" => {
-      segments: [ [ 0, 399, 50_000 ] ],
-      majority: { completed: [ [ 0, 354 ] ], current: [ 354, 708 ], breaks: [] },
-      hanafi: { completed: [ [ 0, 354 ] ], current: [ 354, 708 ], breaks: [] }
-    },
-    "never reaches nisab" => {
-      segments: [ [ 0, 399, 8_000 ] ],
-      majority: { completed: [], current: nil, breaks: [] },
-      hanafi: { completed: [], current: nil, breaks: [] }
-    },
-    "one dip below nisab but above zero" => {
-      segments: [ [ 0, 99, 50_000 ], [ 100, 100, 4_000 ], [ 101, 399, 50_000 ] ],
-      majority: { completed: [], current: [ 101, 455 ], breaks: [ [ 100, :below_nisab ] ] },
-      hanafi: { completed: [ [ 0, 354 ] ], current: [ 354, 708 ], breaks: [] }
-    },
-    "falls to zero" => {
-      segments: [ [ 0, 99, 50_000 ], [ 100, 100, 0 ], [ 101, 399, 50_000 ] ],
-      majority: { completed: [], current: [ 101, 455 ], breaks: [ [ 100, :below_nisab ] ] },
-      hanafi: { completed: [], current: [ 101, 455 ], breaks: [ [ 100, :fell_to_zero ] ] }
-    },
-    "falls into debt" => {
-      segments: [ [ 0, 99, 50_000 ], [ 100, 100, -2_000 ], [ 101, 399, 50_000 ] ],
-      majority: { completed: [], current: [ 101, 455 ], breaks: [ [ 100, :below_nisab ] ] },
-      hanafi: { completed: [], current: [ 101, 455 ], breaks: [ [ 100, :fell_to_zero ] ] }
-    },
-    "reaches nisab late in the window" => {
-      segments: [ [ 0, 299, 5_000 ], [ 300, 399, 50_000 ] ],
-      majority: { completed: [], current: [ 300, 654 ], breaks: [] },
-      hanafi: { completed: [], current: [ 300, 654 ], breaks: [] }
-    },
-    "below nisab on the last day" => {
-      segments: [ [ 0, 353, 50_000 ], [ 354, 399, 6_000 ] ],
-      majority: { completed: [], current: nil, breaks: [ [ 354, :below_nisab ] ] },
-      hanafi: { completed: [], current: nil, breaks: [ [ 354, :below_nisab_at_end ] ] }
-    }
-  }.freeze
+  test "a hawl starts on the first day wealth reaches nisab and completes a lunar year later" do
+    hawls = track({ START => 500, START + 10 => 1_000 }, through: START + 10 + 354)
 
-  SCENARIOS.each do |name, scenario|
-    %i[majority hanafi].each do |method|
-      test "#{name} (#{method})" do
-        tracker = Zakat::HawlTracker.new(wealth_by_date: series(scenario[:segments]), price_by_date: GOLD_PRICE, method: method)
-        expected = scenario[method]
-
-        assert_equal expected[:completed].map { |start, finish| hawl(start, finish) }, tracker.completed_hawls
-        if expected[:current]
-          assert_equal hawl(*expected[:current]), tracker.current_hawl
-        else
-          assert_nil tracker.current_hawl
-        end
-        assert_equal expected[:breaks].map { |day, reason| [ START + day, reason ] }, tracker.breaks.map { |event| [ event.date, event.reason ] }
-        assert_equal expected[:completed].any?, tracker.completed?
-      end
-    end
+    first = hawls.first
+    assert_equal START + 10, first.started_on
+    assert_equal START + 10 + 354, first.ends_on
+    assert_equal :completed, first.status
+    assert_equal BigDecimal("25"), first.zakat_amount, "2.5% of the 1,000 held at completion"
   end
 
-  test "a silver nisab uses 595 g at the silver price" do
-    wealth = series([ [ 0, 9, 500 ], [ 10, 20, 700 ] ])
-    tracker = Zakat::HawlTracker.new(wealth_by_date: wealth, price_by_date: Money.new(1, "USD"), nisab_metal: :silver)
+  test "a solar year lasts one calendar year and uses the 2.577% rate" do
+    hawls = track({ START => 1_000 }, through: START + 1.year, year_type: :solar)
 
-    assert_equal [ START + 10, Money.new(595, "USD") ], [ tracker.events.first.date, tracker.events.first.nisab ]
+    assert_equal START + 1.year, hawls.first.ends_on
+    assert_equal :completed, hawls.first.status
+    assert_equal BigDecimal("25.77"), hawls.first.zakat_amount
   end
 
-  test "each day's nisab follows that day's gold price, so a price rise can stop a hawl" do
-    wealth = series([ [ 0, 399, 50_000 ] ])
-    prices = { START => Money.new(100, "USD"), START + 200 => Money.new(600, "USD"), START + 201 => Money.new(100, "USD") }
+  test "under the continuous method one day below nisab breaks the hawl and the next one starts when wealth recovers" do
+    hawls = track({ START => 1_000, START + 100 => 999, START + 101 => 1_200 }, through: START + 200)
 
-    tracker = Zakat::HawlTracker.new(wealth_by_date: wealth, price_by_date: prices)
-    broken = tracker.breaks.sole
+    broken, running = hawls
+    assert_equal :broken, broken.status
+    assert_equal START + 100, broken.stopped_on
+    assert_equal :below_nisab, broken.stop_reason
+    assert_equal BigDecimal("999"), broken.stop_wealth
+    assert_equal BigDecimal(NISAB), broken.stop_nisab
 
-    assert_equal [ START + 200, :below_nisab, Money.new(51_000, "USD") ], [ broken.date, broken.reason, broken.nisab ]
-    assert_equal hawl(201, 555), tracker.current_hawl
+    assert_equal :running, running.status
+    assert_equal START + 101, running.started_on
   end
 
-  test "a price entered before the series starts is used" do
-    tracker = Zakat::HawlTracker.new(wealth_by_date: series([ [ 0, 10, 50_000 ] ]), price_by_date: { START - 30 => GOLD_PRICE })
+  test "under the start and end method a dip in the middle does not break the hawl" do
+    hawls = track({ START => 1_000, START + 100 => 10, START + 300 => 1_500 }, through: START + 354, hawl_method: :start_end)
 
-    assert_equal START, tracker.hawl_start_date
-    assert_equal START + 354, tracker.due_date
-    assert_not tracker.withheld?
+    assert_equal [ :completed ], hawls.first(1).map(&:status)
+    assert_equal BigDecimal("37.5"), hawls.first.zakat_amount
   end
 
-  test "no gold price on or before a day withholds the result from that day" do
-    tracker = Zakat::HawlTracker.new(wealth_by_date: series([ [ 0, 10, 50_000 ] ]), price_by_date: { START + 5 => GOLD_PRICE })
+  test "under the start and end method losing everything breaks the hawl" do
+    hawls = track({ START => 1_000, START + 100 => 0, START + 300 => 1_500 }, through: START + 354, hawl_method: :start_end)
 
-    assert tracker.withheld?
-    assert_equal START, tracker.withheld_on
-    assert_equal :missing_gold_price, tracker.withheld_reason
-    assert_nil tracker.current_hawl
-    assert_equal [ [ START, :withheld, :missing_gold_price ] ], tracker.events.map { |event| [ event.date, event.kind, event.reason ] }
+    assert_equal :broken, hawls.first.status
+    assert_equal :wealth_gone, hawls.first.stop_reason
   end
 
-  test "missing days carry the last known balance forward" do
-    wealth = { START => Money.new(50_000, "USD"), START + 360 => Money.new(50_000, "USD") }
+  test "under the start and end method being below nisab on the last day breaks the hawl" do
+    hawls = track({ START => 1_000, START + 354 => 900 }, through: START + 354, hawl_method: :start_end)
 
-    tracker = Zakat::HawlTracker.new(wealth_by_date: wealth, price_by_date: GOLD_PRICE)
-
-    assert_equal [ hawl(0, 354) ], tracker.completed_hawls
+    assert_equal :broken, hawls.first.status
+    assert_equal :below_nisab_at_end, hawls.first.stop_reason
   end
 
-  test "events explain each change with the wealth and nisab of that day" do
-    tracker = Zakat::HawlTracker.new(wealth_by_date: series([ [ 0, 9, 5_000 ], [ 10, 399, 50_000 ] ]), price_by_date: GOLD_PRICE)
-    started, completed = tracker.events.first(2)
+  test "a change in nisab alone can break a hawl and start one, with no change in wealth" do
+    nisab = { START => 1_000, START + 50 => 1_100, START + 80 => 1_040 }
+    hawls = track({ START => 1_050 }, through: START + 100, nisab: nisab)
 
-    assert_equal [ :started, :reached_nisab, START + 10, Money.new(50_000, "USD"), Money.new(8_500, "USD") ],
-                 [ started.kind, started.reason, started.date, started.wealth, started.nisab ]
-    assert_equal [ :completed, :held_for_a_year, START + 364 ], [ completed.kind, completed.reason, completed.date ]
+    assert_equal :broken, hawls.first.status
+    assert_equal START + 50, hawls.first.stopped_on
+    assert_equal START + 80, hawls.second.started_on
   end
 
-  test "a solar calendar completes the hawl after one Gregorian year" do
-    tracker = Zakat::HawlTracker.new(wealth_by_date: series([ [ 0, 399, 50_000 ] ]), price_by_date: GOLD_PRICE, calendar: Zakat::SolarCalendar)
+  test "a hawl completes on its date with no transaction that day, and the next one starts then" do
+    hawls = track({ START => 2_000 }, through: START + 400)
 
-    assert_equal [ Zakat::HawlTracker::Hawl.new(start_date: START, end_date: Date.new(2026, 1, 1)) ], tracker.completed_hawls
+    assert_equal %i[completed running], hawls.map(&:status)
+    assert_equal START + 354, hawls.second.started_on
   end
 
-  test "days left counts down to the end of the hawl" do
-    current = hawl(300, 654)
+  test "zakat on the minimum takes the lowest wealth held during the hawl" do
+    wealth = { START => 1_500, START + 30 => 1_100, START + 60 => 3_000 }
 
-    assert_equal 254, current.days_left(START + 400)
-    assert_equal 0, current.days_left(START + 700)
+    end_value = track(wealth, through: START + 354).first
+    minimum = track(wealth, through: START + 354, zakat_base: :minimum).first
+
+    assert_equal BigDecimal("75"), end_value.zakat_amount
+    assert_equal BigDecimal("27.5"), minimum.zakat_amount
+    assert_equal START + 30, minimum.minimum_on
   end
 
-  test "unknown method is rejected" do
-    assert_raises(ArgumentError) { Zakat::HawlTracker.new(wealth_by_date: {}, price_by_date: GOLD_PRICE, method: :maliki) }
+  test "a day without wealth or nisab data stops the running hawl instead of counting as zero" do
+    hawls = track({ START => 1_500 }, through: START + 100, nisab: { START => 1_000 }, unknown_nisab_on: [ START + 40 ])
+
+    assert_equal :broken, hawls.first.status
+    assert_equal :missing_data, hawls.first.stop_reason
+    assert_equal START + 40, hawls.first.stopped_on
   end
 
-  test "an empty series has no hawl" do
-    tracker = Zakat::HawlTracker.new(wealth_by_date: {}, price_by_date: GOLD_PRICE)
+  test "a running hawl projects zakat on what is held now" do
+    hawl = track({ START => 1_000, START + 20 => 4_000 }, through: START + 30).sole
 
-    assert_nil tracker.current_hawl
-    assert_not tracker.completed?
-  end
-
-  test "lunar anniversaries stay 354 days apart across several years" do
-    tracker = Zakat::HawlTracker.new(wealth_by_date: series([ [ 0, 1_062, 50_000 ] ]), price_by_date: GOLD_PRICE)
-
-    assert_equal [ 354, 708, 1_062 ], tracker.completed_hawls.map { |completed| (completed.end_date - START).to_i }
+    assert_equal :running, hawl.status
+    assert_equal BigDecimal("100"), hawl.zakat_amount
+    assert_equal BigDecimal("4000"), hawl.latest_wealth
   end
 
   private
-    def series(segments)
-      segments.each_with_object({}) do |(first_day, last_day, amount), result|
-        (first_day..last_day).each { |day| result[START + day] = Money.new(amount, "USD") }
-      end
+    def track(wealth_changes, through:, nisab: { START => NISAB }, unknown_nisab_on: [], **options)
+      dates = (START..through).to_a
+      wealth = carry(wealth_changes, dates)
+      nisab_by_date = carry(nisab, dates)
+      unknown_nisab_on.each { |date| nisab_by_date[date] = nil }
+
+      Zakat::HawlTracker.new(dates: dates, wealth: wealth, nisab: nisab_by_date, **options).hawls
     end
 
-    def hawl(start_day, end_day)
-      Zakat::HawlTracker::Hawl.new(start_date: START + start_day, end_date: START + end_day)
+    def carry(changes, dates)
+      value = nil
+      dates.index_with do |date|
+        value = changes[date].nil? ? value : BigDecimal(changes[date].to_s)
+      end
     end
 end

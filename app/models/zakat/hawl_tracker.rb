@@ -1,252 +1,161 @@
-# Follows the hawl (R1, R1c) over a daily series of net zakatable wealth.
+# Walks a person's daily net zakatable wealth against each day's nisab and
+# returns every hawl in order (BR3–BR10, BR21).
 #
-# Each day's nisab is the nisab weight of the metal times that day's price per
-# gram (R1a), in the same currency as the wealth series. A hawl starts on the
-# first day net wealth is at or above nisab and completes one year later. What
-# stops a hawl early depends on the method:
+# - A hawl starts on the first day wealth is at or above nisab (BR3) and is
+#   due one lunar or solar year later (BR4).
+# - :continuous: wealth must stay at or above nisab every day (BR5); one day
+#   below breaks the hawl, and a new one starts when wealth reaches nisab
+#   again (BR6).
+# - :start_end: only the first and last day are compared with nisab (BR7),
+#   but losing everything (wealth at zero or below) breaks the hawl.
+# - Nisab is read every day, so a price change alone can start or break a
+#   hawl (BR8), and a hawl completes on its date whether or not anything
+#   happened that day (BR9). The next hawl starts on the day one completes
+#   when wealth is still at or above nisab (BR10).
+# - A day with no wealth or no nisab cannot be checked. It is never read as
+#   zero (BR22): a running hawl stops there with :missing_data, and none
+#   starts until both are known again.
 #
-# - Majority: any day below nisab. A new hawl starts on the first day wealth is
-#   at or above nisab again.
-# - Hanafi: only the first and last day are compared with nisab, but a fall to
-#   zero or below stops the hawl.
-#
-# When a hawl completes, the next one starts on the same day and ends on the
-# next anniversary of the first hawl's start, so wealth that stays above nisab
-# is assessed on the same date every year. Given the family's `anniversary`, a
-# hawl that starts on one of its anniversaries counts its years from that date
-# instead, so a 29 February anniversary still returns to the 29th.
-#
-# Days missing from either series carry the last known value forward, the same
-# way Sure's balance sheet treats days without a balance row. If a day has no
-# usable price on or before it (none at all, or zero or below), tracking stops
-# there and the result is withheld: see #withheld_on and #withheld_reason.
+# Zakat on a hawl is its rate times its base: the wealth on the last day
+# (:end_value) or the lowest wealth during the hawl (:minimum). A running
+# hawl reports what would be due if it ended on the last day walked.
 class Zakat::HawlTracker
-  # stopped_on is the day the hawl was broken or tracking was withheld; nil for
-  # a hawl that completed or is still running.
-  Hawl = Data.define(:start_date, :end_date, :stopped_on) do
-    def initialize(start_date:, end_date:, stopped_on: nil)
-      super
-    end
-
-    def days_left(as_of)
-      [ (end_date - as_of).to_i, 0 ].max
-    end
-
-    def running_on?(date)
-      start_date <= date && date < (stopped_on || end_date)
-    end
+  Hawl = Data.define(
+    :status, :started_on, :ends_on, :stopped_on, :stop_reason,
+    :start_wealth, :start_nisab, :stop_wealth, :stop_nisab,
+    :minimum_wealth, :minimum_on, :latest_wealth, :base, :rate, :zakat_amount
+  ) do
+    def running? = status == :running
+    def completed? = status == :completed
+    def broken? = status == :broken
   end
 
-  # kind: :started, :broken, :completed or :withheld. reason explains why, as a
-  # key the explanation panel translates. nisab is nil on a :withheld event.
-  Event = Data.define(:date, :kind, :reason, :wealth, :nisab)
+  METHODS = %i[continuous start_end].freeze
+  BASES = %i[end_value minimum].freeze
 
-  attr_reader :method, :calendar, :nisab_metal
+  attr_reader :dates, :wealth, :nisab, :hawl_method, :year_type, :zakat_base
 
-  # price_by_date: { date => Money price per gram } or one Money for every day.
-  def initialize(wealth_by_date:, price_by_date:, method: Zakat::Rules::DEFAULT_OPTIONS[:hawl_method],
-                 calendar: Zakat::LunarCalendar, nisab_metal: Zakat::Rules::DEFAULT_OPTIONS[:nisab_metal], anniversary: nil)
-    @method = Zakat::Rules.validate_option!(:hawl_method, method)
-    Zakat::Rules.validate_option!(:calendar, calendar.kind)
-    @nisab_metal = Zakat::Rules.validate_option!(:nisab_metal, nisab_metal)
+  # dates: every day to walk, in order. wealth and nisab: { date => BigDecimal
+  # or nil }, nil meaning unknown.
+  def initialize(dates:, wealth:, nisab:, hawl_method: :continuous, year_type: :lunar, zakat_base: :end_value)
+    @dates = dates
+    @wealth = wealth
+    @nisab = nisab
+    @hawl_method = hawl_method.to_sym
+    @year_type = year_type.to_sym
+    @zakat_base = zakat_base.to_sym
 
-    @wealth_by_date = wealth_by_date
-    @price_by_date = price_by_date
-    @calendar = calendar
-    @anniversary = anniversary
+    raise ArgumentError, "unknown hawl method #{hawl_method}" unless METHODS.include?(@hawl_method)
+    raise ArgumentError, "unknown zakat base #{zakat_base}" unless BASES.include?(@zakat_base)
+    raise ArgumentError, "unknown year type #{year_type}" unless Zakat::RATES.key?(@year_type)
   end
 
-  # Every hawl in order: completed, stopped and the one still running.
   def hawls
-    result.hawls
+    @hawls ||= walk
   end
 
-  def events
-    result.events
-  end
-
-  def completed_hawls
-    result.completed_hawls
-  end
-
-  # The hawl still running on the last day of the series, if any.
-  def current_hawl
-    result.current_hawl
-  end
-
-  # The first day without a usable price, when tracking stopped there.
-  def withheld_on
-    result.withheld_on
-  end
-
-  # :missing_gold_price, :invalid_gold_price (or the silver equivalents), or nil.
-  def withheld_reason
-    result.withheld_reason
-  end
-
-  def withheld?
-    withheld_on.present?
-  end
-
-  def breaks
-    events.select { |event| event.kind == :broken }
-  end
-
-  def last_completed_hawl
-    completed_hawls.last
-  end
-
-  def completed?
-    completed_hawls.any?
-  end
-
-  # The hawl to assess on `date`: one that completed on that day, otherwise
-  # the one running on it, even if it was broken later; otherwise nil.
-  def hawl_on(date)
-    completed_hawls.find { |hawl| hawl.end_date == date } || hawls.find { |hawl| hawl.running_on?(date) }
-  end
-
-  def hawl_start_date
-    (current_hawl || last_completed_hawl)&.start_date
-  end
-
-  def due_date
-    (current_hawl || last_completed_hawl)&.end_date
+  def rate
+    Zakat::RATES.fetch(year_type)
   end
 
   private
-    attr_reader :wealth_by_date, :price_by_date
+    def walk
+      finished = []
+      current = nil
 
-    # Built in one go and kept only when it finishes, so a failure part-way
-    # raises again on the next read instead of leaving a partial result.
-    def result
-      @result ||= begin
-        walk = Walk.new(method: method, calendar: calendar, nisab_metal: nisab_metal, anniversary: @anniversary)
-        each_day { |date, wealth, price| break unless walk.step(date, wealth, price) }
-        walk.freeze
-      end
-    end
+      dates.each do |date|
+        held = wealth[date]
+        threshold = nisab[date]
+        known = !held.nil? && !threshold.nil?
 
-    def each_day
-      return if wealth_by_date.empty?
+        if current
+          if !known
+            finished << current.stop(date, :missing_data, held, threshold)
+            current = nil
+            next
+          end
 
-      first_date, last_date = wealth_by_date.keys.minmax
-      wealth = nil
-      price = latest_price_before(first_date)
+          current.observe(date, held)
 
-      (first_date..last_date).each do |date|
-        wealth = wealth_by_date.fetch(date, wealth)
-        price = price_on(date) || price
-
-        yield date, wealth, price
-      end
-    end
-
-    def price_on(date)
-      price_by_date.is_a?(Money) ? price_by_date : price_by_date[date]
-    end
-
-    def latest_price_before(date)
-      return price_by_date if price_by_date.is_a?(Money)
-
-      earlier = price_by_date.keys.select { |key| key < date }.max
-      earlier && price_by_date[earlier]
-    end
-
-    # The day-by-day state of one tracking run.
-    class Walk
-      attr_reader :hawls, :completed_hawls, :events, :current_hawl, :withheld_on, :withheld_reason
-
-      def initialize(method:, calendar:, nisab_metal:, anniversary: nil)
-        @method = method
-        @calendar = calendar
-        @nisab_metal = nisab_metal
-        @anniversary = anniversary
-        @hawls = []
-        @completed_hawls = []
-        @events = []
-        @current_hawl = nil
-        @anchor = nil
-      end
-
-      # Returns false once tracking has to stop.
-      def step(date, wealth, price)
-        price_status = Zakat::Nisab.price_status(price)
-        unless price_status == :ok
-          withhold(date, wealth, :"#{price_status}_#{@nisab_metal}_price")
-          return false
-        end
-
-        nisab = Zakat::Nisab.new(metal: @nisab_metal, price_per_gram: price).amount
-
-        if @current_hawl.nil?
-          start_hawl(date, wealth, nisab, :reached_nisab) if wealth >= nisab
-        elsif date >= @current_hawl.end_date
-          finish_hawl(date, wealth, nisab)
-        elsif (reason = break_reason(wealth, nisab))
-          break_hawl(date, wealth, nisab, reason)
-        end
-
-        true
-      end
-
-      def freeze
-        [ @hawls, @completed_hawls, @events ].each(&:freeze)
-        super
-      end
-
-      private
-        def break_reason(wealth, nisab)
-          case @method
-          when :majority then :below_nisab if wealth < nisab
-          when :hanafi then :fell_to_zero unless wealth.positive?
+          if date >= current.ends_on
+            if held >= threshold
+              finished << current.complete
+              current = nil
+            else
+              reason = hawl_method == :start_end ? :below_nisab_at_end : :below_nisab
+              finished << current.stop(date, reason, held, threshold)
+              current = nil
+            end
+          elsif (reason = break_reason(held, threshold))
+            finished << current.stop(date, reason, held, threshold)
+            current = nil
           end
         end
 
-        def finish_hawl(date, wealth, nisab)
-          if wealth < nisab
-            break_hawl(date, wealth, nisab, @method == :hanafi ? :below_nisab_at_end : :below_nisab)
-          else
-            @completed_hawls << @current_hawl
-            record(date, :completed, :held_for_a_year, wealth, nisab)
-            start_hawl(date, wealth, nisab, :previous_hawl_completed)
-          end
+        if current.nil? && known && held >= threshold
+          current = Running.new(date, Zakat.hawl_end(date, year_type), held, threshold)
         end
+      end
 
-        def start_hawl(date, wealth, nisab, reason)
-          @anchor = anchor_for(date) unless reason == :previous_hawl_completed
-          @current_hawl = Zakat::HawlTracker::Hawl.new(start_date: date, end_date: @calendar.hawl_end_for(date, anchor: @anchor))
-          @hawls << @current_hawl
-          record(date, :started, reason, wealth, nisab)
-        end
-
-        def anchor_for(date)
-          on_anniversary = @anniversary && @calendar.previous_anniversary(from: date, anchor: @anniversary) == date
-          on_anniversary ? @anniversary : date
-        end
-
-        def break_hawl(date, wealth, nisab, reason)
-          stop_current_hawl(date)
-          record(date, :broken, reason, wealth, nisab)
-        end
-
-        def withhold(date, wealth, reason)
-          stop_current_hawl(date)
-          @withheld_on = date
-          @withheld_reason = reason
-          record(date, :withheld, reason, wealth, nil)
-        end
-
-        def stop_current_hawl(date)
-          return if @current_hawl.nil?
-
-          @hawls[-1] = @current_hawl.with(stopped_on: date)
-          @current_hawl = nil
-        end
-
-        def record(date, kind, reason, wealth, nisab)
-          @events << Zakat::HawlTracker::Event.new(date: date, kind: kind, reason: reason, wealth: wealth, nisab: nisab)
-        end
+      hawls = finished + [ current ].compact
+      hawls.map { |hawl| hawl.to_hawl(zakat_base: zakat_base, rate: rate) }
     end
-    private_constant :Walk
+
+    def break_reason(held, threshold)
+      case hawl_method
+      when :continuous then :below_nisab if held < threshold
+      when :start_end then :wealth_gone unless held.positive?
+      end
+    end
+
+    # A hawl while it is being walked.
+    class Running
+      attr_reader :ends_on
+
+      def initialize(date, ends_on, held, threshold)
+        @started_on = date
+        @ends_on = ends_on
+        @start_wealth = held
+        @start_nisab = threshold
+        @minimum_wealth = held
+        @minimum_on = date
+        @latest_wealth = held
+        @status = :running
+      end
+
+      def observe(date, held)
+        @latest_wealth = held
+        return unless held < @minimum_wealth
+
+        @minimum_wealth = held
+        @minimum_on = date
+      end
+
+      def complete
+        @status = :completed
+        self
+      end
+
+      def stop(date, reason, held, threshold)
+        @status = :broken
+        @stopped_on = date
+        @stop_reason = reason
+        @stop_wealth = held
+        @stop_nisab = threshold
+        self
+      end
+
+      def to_hawl(zakat_base:, rate:)
+        base = zakat_base == :minimum ? @minimum_wealth : @latest_wealth
+        base = [ base, BigDecimal("0") ].max
+
+        Zakat::HawlTracker::Hawl.new(
+          status: @status, started_on: @started_on, ends_on: @ends_on, stopped_on: @stopped_on, stop_reason: @stop_reason,
+          start_wealth: @start_wealth, start_nisab: @start_nisab, stop_wealth: @stop_wealth, stop_nisab: @stop_nisab,
+          minimum_wealth: @minimum_wealth, minimum_on: @minimum_on, latest_wealth: @latest_wealth,
+          base: base, rate: rate, zakat_amount: (base * rate).round(4)
+        )
+      end
+    end
+    private_constant :Running
 end

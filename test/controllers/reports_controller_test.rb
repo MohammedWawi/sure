@@ -2487,6 +2487,32 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 25, @user.reload.preferences["reports_biggest_expenses_limit"]
   end
 
+  test "shows the member's Zakat due in the period and their current hawl" do
+    @user.create_zakat_setting!(enabled: true)
+    evaluation = @user.create_zakat_evaluation!(status: "hawl_running", as_of: Date.current, currency: "USD", wealth: 3_000, nisab: 850,
+                                                settings: @user.zakat_setting.snapshot, evaluated_at: Time.current)
+    hawl = { start_wealth: 2_000, start_nisab: 850, minimum_wealth: 2_000, minimum_on: 2.years.ago.to_date, latest_wealth: 3_000, rate: 0.025, base: 3_000, zakat_amount: 75 }
+    evaluation.hawls.create!(hawl.merge(position: 0, status: "completed", started_on: Date.current.beginning_of_month - 354,
+                                        ends_on: Date.current.beginning_of_month, base: 2_000, zakat_amount: 50))
+    evaluation.hawls.create!(hawl.merge(position: 1, status: "running", started_on: Date.current.beginning_of_month,
+                                        ends_on: Date.current.beginning_of_month + 354, zakat_amount: 75))
+
+    get reports_path(period_type: :monthly)
+
+    assert_response :success
+    assert_select "[data-section-key=zakat]" do
+      assert_select "td", text: "$50.00"
+      assert_select "a[href=?]", zakat_path
+    end
+  end
+
+  test "leaves Zakat out of the report for a member who has it off" do
+    get reports_path
+
+    assert_response :success
+    assert_select "[data-section-key=zakat]", count: 0
+  end
+
   private
     def with_memory_cache
       Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)

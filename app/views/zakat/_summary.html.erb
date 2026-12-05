@@ -1,71 +1,37 @@
-<%# locals: (assessment:) %>
-<%= render DS::Card.new(id: "zakat-summary", class: "gap-4") do %>
-  <% case assessment.status %>
-  <% when :not_set_up %>
-    <%= render DS::Alert.new(title: t(".not_set_up.title"), message: t(".not_set_up.message"), variant: :info) %>
-  <% when :missing_price, :invalid_price %>
-    <%= render DS::Alert.new(
-          title: t(".#{assessment.status}.title", metal: zakat_metal_label(assessment.options[:nisab_metal])),
-          message: t(".#{assessment.status}.message",
-                     metal: zakat_metal_label(assessment.options[:nisab_metal]),
-                     currency: assessment.currency,
-                     date: format_date(assessment.price_problem_on)),
-          variant: :warning) %>
-    <% if (fetch = assessment.price_fetch) %>
-      <div class="flex flex-wrap items-center gap-3 text-sm text-secondary">
-        <p><%= t(".price_fetch.#{fetch.status}", metal: zakat_metal_label(fetch.metal), currency: fetch.currency, date: format_date(fetch.date)) %></p>
-        <% if fetch.retryable? %>
-          <%= render DS::Button.new(text: t(".price_fetch.retry"), variant: :outline, size: :sm,
-                href: fetch_zakat_metal_prices_path(metal: fetch.metal, date: fetch.date.iso8601), method: :post) %>
-        <% end %>
-      </div>
-    <% end %>
-  <% else %>
-    <div>
-      <p class="text-sm text-secondary"><%= t(".#{assessment.status}.label") %></p>
-      <p class="text-3xl font-semibold text-primary privacy-sensitive">
-        <%= format_money(assessment.due? ? assessment.due : assessment.amount_if_due) %>
-      </p>
-      <p class="text-sm text-secondary mt-1">
-        <%= t(".#{assessment.status}.description", due_date: format_date(assessment.due_date), days: assessment.days_left.to_i) %>
-      </p>
+<%# locals: (evaluation:) %>
+<% hawl = evaluation.running_hawl %>
+<section class="bg-container rounded-xl shadow-border-xs p-4 lg:p-6 space-y-4" aria-labelledby="zakat-summary-title">
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="space-y-1">
+      <h2 id="zakat-summary-title" class="text-sm text-secondary"><%= t(".status.#{evaluation.status}.title") %></h2>
+      <% if hawl %>
+        <p class="text-2xl lg:text-3xl font-medium text-primary privacy-sensitive"><%= format_money(hawl.zakat_amount_money) %></p>
+        <p class="text-sm text-secondary">
+          <%= t(".status.hawl_running.description", started: format_date(hawl.started_on), ends: format_date(hawl.ends_on), count: hawl.days_left) %>
+        </p>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".status.#{evaluation.status}.description") %></p>
+      <% end %>
     </div>
-  <% end %>
-
-  <% if assessment.set_up? %>
-    <dl class="space-y-2">
-      <%= render DS::DetailRow.new(label: t(".year"), value: t(".year_value", start: format_date(assessment.year_start), finish: format_date(assessment.due_date))) %>
-      <% if assessment.net %>
-        <%= render DS::DetailRow.new(label: t(".net"), value: format_money(assessment.net), value_class: "privacy-sensitive") %>
-      <% end %>
-      <% if assessment.nisab %>
-        <%= render DS::DetailRow.new(label: t(".nisab"),
-              value: t(".nisab_value",
-                       amount: format_money(assessment.nisab),
-                       grams: Zakat::Rules.nisab_grams(assessment.options[:nisab_metal]),
-                       metal: zakat_metal_label(assessment.options[:nisab_metal]),
-                       price: format_money(assessment.price_per_gram))) %>
-      <% end %>
-      <%= render DS::DetailRow.new(label: t(".hawl"),
-            value: assessment.hawl ? t(".hawl_value", start: format_date(assessment.hawl.start_date), finish: format_date(assessment.hawl.end_date)) : t(".no_hawl")) %>
-      <% if assessment.due? || assessment.paid&.positive? %>
-        <%= render DS::DetailRow.new(label: t(".paid"), value: format_money(assessment.paid), value_class: "privacy-sensitive") %>
-      <% end %>
-      <% if assessment.due? && assessment.remaining %>
-        <%= render DS::DetailRow.new(label: t(".remaining"), value: format_money(assessment.remaining), value_class: "privacy-sensitive") %>
-      <% end %>
-    </dl>
-  <% end %>
-
-  <div class="text-sm text-secondary">
-    <%= t(".choices",
-          calendar: t("settings.preferences.show.zakat.options.calendar.#{assessment.options[:calendar]}"),
-          method: t("settings.preferences.show.zakat.options.hawl_method.#{assessment.options[:hawl_method]}"),
-          metal: t("settings.preferences.show.zakat.options.nisab_metal.#{assessment.options[:nisab_metal]}")) %>
-    <%= link_to t(".change_choices"), settings_preferences_path, class: "text-link underline" %>
+    <% if hawl %>
+      <%= render DS::Pill.new(label: t(".days_left", count: hawl.days_left), tone: :amber, size: :md, icon: "hourglass") %>
+    <% end %>
   </div>
 
-  <% assessment.warnings.each do |warning| %>
-    <%= render DS::Alert.new(message: zakat_warning_message(warning), variant: :warning) %>
-  <% end %>
-<% end %>
+  <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="rounded-lg bg-container-inset p-3 space-y-1">
+      <dt class="text-xs text-secondary"><%= t(".wealth") %></dt>
+      <dd class="text-lg font-medium text-primary privacy-sensitive"><%= evaluation.wealth_money ? format_money(evaluation.wealth_money) : t(".unknown") %></dd>
+    </div>
+    <div class="rounded-lg bg-container-inset p-3 space-y-1">
+      <dt class="text-xs text-secondary"><%= t(".nisab", metal: t("zakat.metals.#{evaluation.setting(:nisab_metal)}")) %></dt>
+      <dd class="text-lg font-medium text-primary"><%= evaluation.nisab_money ? format_money(evaluation.nisab_money) : t(".unknown") %></dd>
+    </div>
+    <div class="rounded-lg bg-container-inset p-3 space-y-1">
+      <dt class="text-xs text-secondary"><%= t(".price_per_gram") %></dt>
+      <dd class="text-lg font-medium text-primary"><%= evaluation.price_per_gram_money ? format_money(evaluation.price_per_gram_money) : t(".unknown") %></dd>
+    </div>
+  </dl>
+
+  <p class="text-xs text-subdued"><%= t(".evaluated", date: format_date(evaluation.as_of), time: l(evaluation.evaluated_at, format: :short)) %></p>
+</section>
