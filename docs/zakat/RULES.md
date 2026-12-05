@@ -6,6 +6,10 @@ with the code.
 
 ## How it runs
 
+Adding, editing, deleting or importing transactions, and deleting an account,
+already queue an account or family sync in Sure; Zakat follows from that
+sync's post-sync step.
+
 ```
 account sync ─┐
 family sync  ─┼─> Family#evaluate_zakat_later ─> ZakatEvaluationJob (one per member, folded while queued)
@@ -48,7 +52,7 @@ listed in one collapsed panel.
 
 | # | Rule | Where |
 |---|---|---|
-| BR1 | Eligibility is checked at the end of each day and after every transaction or account change. | `ZakatDailyEvaluationJob` (config/schedule.yml), `Family::Syncer` and `Account::Syncer#perform_post_sync`, `ZakatSetting` and `ZakatAccountChoice` `after_commit` |
+| BR1 | Eligibility is checked at the end of each day and after every transaction or account change. | `ZakatDailyEvaluationJob` (config/schedule.yml), `Family::Syncer` and `Account::Syncer#perform_post_sync` (an account deletion syncs the family), `ZakatSetting` and `ZakatAccountChoice` `after_commit` |
 | BR2 | Each member is assessed on their own. | One `ZakatSetting`, `ZakatEvaluation` and set of choices per user (`User::ZakatPayer`) |
 | BR3 | A hawl starts when wealth reaches nisab, for the metal the member chose. | `Zakat::HawlTracker`, `Zakat::NisabSeries`, `ZakatSetting#nisab_grams` |
 | BR4 | The hawl lasts a lunar or a solar year. | `Zakat.hawl_end` |

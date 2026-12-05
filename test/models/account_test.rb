@@ -68,6 +68,20 @@ class AccountTest < ActiveSupport::TestCase
     end
   end
 
+  test "destroying an account syncs its family" do
+    @family.syncs.delete_all
+
+    assert_difference -> { @family.syncs.count }, 1 do
+      @account.destroy
+    end
+  end
+
+  test "destroying the family does not sync it once per account" do
+    Family.any_instance.expects(:sync_later).never
+
+    @family.destroy
+  end
+
   test "a destroy that raises leaves a pending_deletion account disabled" do
     @account.mark_for_deletion!
     @account.stubs(:cleanup_transfers).raises(StandardError, "destroy failed")

@@ -138,7 +138,11 @@ class Family::FinancialDataReset
       scope(:merchants).destroy_all
       delete_provider_items!
       family.financekit_account_lineages.destroy_all
-      scope(:accounts).destroy_all
+      # FamilyResetJob syncs the family once the reset is done.
+      scope(:accounts).find_each do |account|
+        account.skip_family_sync_on_destroy = true
+        account.destroy
+      end
     end
 
     def active_storage_blob_ids

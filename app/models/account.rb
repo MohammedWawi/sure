@@ -7,6 +7,12 @@ class Account < ApplicationRecord
   before_destroy :cleanup_transfers
 
   after_destroy_commit :move_account_statements_to_inbox
+  # The family's totals change without this account, so the family syncs
+  # again and its post-sync recalculates what follows from them (Zakat
+  # among them). Skipped when the whole family is deleted, and when a caller
+  # removing many accounts syncs the family once itself.
+  attr_accessor :skip_family_sync_on_destroy
+  after_destroy_commit -> { family.sync_later }, unless: -> { destroyed_by_association || skip_family_sync_on_destroy }
 
   # Property checks its cost tag once it belongs to a saved account; a new
   # one cannot reach the family yet, so the new account checks it.
