@@ -1,0 +1,24 @@
+<%# locals: (assessment:) %>
+<section id="zakat-months" class="space-y-3">
+  <div>
+    <h2 class="text-lg font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-sm text-secondary"><%= t(".description") %></p>
+  </div>
+
+  <div class="rounded-xl bg-container-inset p-4">
+    <div class="w-full h-64 privacy-sensitive"
+         data-controller="multi-series-chart"
+         data-multi-series-chart-data-value="<%= zakat_months_chart_data(assessment.months, assessment.currency).to_json %>"
+         data-multi-series-chart-currency-value="<%= assessment.currency %>"></div>
+  </div>
+
+  <%= render DS::Table.new(rows: assessment.months, label: t(".table_label")) do |table| %>
+    <% table.with_column(t(".month")) { |month| format_date(month.date) } %>
+    <% table.with_column(t(".net"), numeric: true, class: "privacy-sensitive") { |month| format_money(month.net) } %>
+    <% table.with_column(t(".nisab"), numeric: true) { |month| month.nisab ? format_money(month.nisab) : t(".no_price") } %>
+    <% table.with_column(t(".zakat_if_due"), numeric: true, class: "privacy-sensitive") do |month| %>
+      <% month.reason ? t(".reasons.#{month.reason}") : format_money(month.zakat_if_due_today) %>
+    <% end %>
+    <% table.with_column(t(".set_aside"), numeric: true, class: "privacy-sensitive") { |month| format_money(month.monthly_set_aside) } %>
+  <% end %>
+</section>

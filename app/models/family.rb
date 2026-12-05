@@ -18,6 +18,7 @@ class Family < ApplicationRecord
   include SharesightConnectable
   include AiPromptable
   include AiSettings
+  include ZakatAssessable
 
   DATE_FORMATS = [
     [ "MM-DD-YYYY", "%m-%d-%Y" ],
@@ -64,6 +65,10 @@ class Family < ApplicationRecord
   has_many :budget_categories, through: :budgets
 
   has_many :goals, dependent: :destroy
+
+  has_one :zakat_profile, dependent: :destroy
+  has_many :zakat_metal_prices, dependent: :destroy
+  has_many :zakat_payments, dependent: :destroy
 
   # Net inflow into every depository account linked to any primary-currency
   # goal, over the given window. Transfers between linked accounts net to zero

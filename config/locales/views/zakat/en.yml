@@ -1,0 +1,157 @@
+---
+en:
+  zakat:
+    accounts:
+      account: Account
+      automatic: "%{treatment} (auto)"
+      counted: Counted
+      debt_rule: By debt rule
+      description: Sure picks a treatment from the account type. Change it when an account is used differently. Only an account's owner, or someone with full control of it, can change how it counts.
+      hidden:
+        one: "%{count} account you can't see is left out of this estimate."
+        other: "%{count} accounts you can't see are left out of this estimate."
+      needs_review: Check
+      none: There are no active accounts.
+      not_counted: Not counted
+      percent_label: Share counted (%)
+      table_label: Zakat treatment of each account
+      title: How each account counts
+      treatment: Treatment
+      treatment_aria: How %{account} counts for Zakat
+    calculation:
+      account: Account
+      amount: Amount
+      counted_as: Counted as
+      lines_label: Amounts counted for Zakat
+      no_lines: No account counts towards Zakat on this date.
+      notes:
+        cash_part: cash part
+        full_balance: full balance
+        holdings_part: holdings part
+        twelve_months_of_payments: next 12 months of payments
+      title: How we calculated
+    months:
+      description: An estimate for each month-end of this Zakat year. Zakat is only due on the anniversary.
+      month: Month-end
+      net: Net wealth
+      nisab: Nisab
+      no_price: No price
+      reasons:
+        below_nisab: Below nisab
+        missing_price: No price
+      set_aside: Set aside each month
+      table_label: Zakat estimate for each month-end
+      title: Month by month
+      zakat_if_due: Zakat if due that day
+    prices:
+      add: Add price
+      date: Date
+      delete: Delete
+      description: Each day's nisab uses the latest price on or before that day. A missing price is fetched from your exchange rate provider when it quotes gold and silver; you can also enter one.
+      metal: Metal
+      price_per_gram: Price per gram
+      price_resource: price
+      source: Source
+      sources:
+        manual: Entered
+        provider: Fetched
+      table_label: Recorded prices
+      title: Gold and silver prices
+    profile_form:
+      admin_only: Only a family admin can change these settings.
+      anniversary_date: Zakat anniversary
+      debt_rule: Debts
+      debt_rules:
+        full: Subtract all debts
+        none: Subtract no debts
+        twelve_months: Subtract the next 12 months of payments
+      description: The year, hawl method and nisab metal are your own choices in Preferences.
+      jewelry_rule: Jewellery worn regularly
+      jewelry_rules:
+        exempt: Exempt
+        zakatable: Zakatable
+      save: Save
+      title: Zakat settings for your family
+    rules:
+      description: The rules, sources and limits the estimate follows. Each rule ID on the Zakat page links to its section here.
+      pill_title: Read rule %{id}
+      title: Zakat rules
+    show:
+      disclaimer: This is an estimate to help you plan. Check it with a scholar you trust before you pay.
+      'off':
+        action: Open Preferences
+        description: Turn on Show Zakat in Preferences to see an estimate of your Zakat.
+        title: Zakat is turned off
+      rules_link: Read the rules, sources and limits.
+      subtitle: An estimate of the Zakat due on your family's wealth, worked out from your accounts every day.
+      title: Zakat
+    summary:
+      below_nisab:
+        description: Your net zakatable wealth is below the nisab. Your Zakat year ends on %{due_date}.
+        label: No Zakat due
+      change_choices: Change
+      choices: Using %{calendar}, %{method} and %{metal}.
+      due:
+        description: A full Zakat year ended on %{due_date}.
+        label: Zakat due
+      hawl: Hawl
+      hawl_incomplete:
+        description: Due on %{due_date}, in %{days} days, if your wealth stays as it is today.
+        label: Projected Zakat
+      hawl_value: "%{start} to %{finish}"
+      invalid_price:
+        message: The %{metal} price per gram in force on %{date} is not above zero, so the estimate is withheld. Add a correct price below.
+        title: The %{metal} price can't be used
+      missing_price:
+        message: No %{metal} price per gram in %{currency} is recorded on or before %{date}, so the estimate is withheld. Add that price below.
+        title: A %{metal} price is needed
+      net: Net zakatable wealth
+      nisab: Nisab
+      nisab_value: "%{amount} (%{grams} g of %{metal} at %{price} per gram)"
+      no_hawl: 'Not started: wealth has not reached the nisab'
+      not_set_up:
+        message: Enter the date your Zakat year starts below. The estimate appears once it is set.
+        title: Set your Zakat anniversary
+      paid: Paid for this year
+      price_fetch:
+        no_provider: No exchange rate provider that quotes %{metal} is set up, so the price can't be fetched.
+        retry: Try again
+        skipped: Your exchange rate provider had no %{metal} price in %{currency} for %{date} when it was last asked.
+        unavailable: Your exchange rate provider had no %{metal} price in %{currency} for %{date}.
+      remaining: Remaining
+      year: Zakat year
+      year_value: "%{start} to %{finish}"
+    treatments:
+      cash: Cash
+      debt_long_term: Long-term debt
+      debt_short_term: Short-term debt
+      exempt: Not counted
+      gold_silver: Gold and silver
+      investment_full: Investment (all holdings)
+      investment_partial: Investment (share of holdings)
+      jewelry: Jewellery
+      personal_use: Personal use
+      rental: Rental property
+      retirement_accessible: Retirement
+      trade_goods: Trade goods
+    warnings:
+      hawl_started_after_anniversary: The current hawl started on %{date}, after your Zakat anniversary, because wealth was below the nisab. Nothing is due on this anniversary.
+      missing_exchange_rate: "%{account} is left out from %{date}, because there is no exchange rate to your family currency."
+      payments_not_converted: Zakat payments for this year could not be converted to your family currency.
+      unknown_monthly_payment: The monthly payment of %{account} is unknown, so its full balance is subtracted. Add its rate, term and interest rate to subtract only the next 12 months.
+  zakat_account_settings:
+    update:
+      saved: Saved how %{account} counts for Zakat.
+  zakat_metal_prices:
+    create:
+      saved: Price added.
+    destroy:
+      deleted: Price deleted.
+    fetch:
+      fetched: The %{metal} price for %{date} was fetched from your exchange rate provider.
+      invalid: That price could not be fetched.
+      no_provider: No exchange rate provider that quotes %{metal} is set up.
+      unavailable: Your exchange rate provider had no %{metal} price for %{date}.
+  zakat_profiles:
+    update:
+      saved: Zakat settings saved.
