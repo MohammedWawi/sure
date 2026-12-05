@@ -10,6 +10,7 @@ Short notes for an AI picking up the Zakat work, one per pull request. Read them
 | 4 | [phase-4.md](phase-4.md) | Assessment: `Family#zakat_assessment`, monthly breakdown, live-data tests. |
 | 5 | [phase-5.md](phase-5.md) | UI: the preview-gated Zakat page, how-we-calculated panel, settings forms, monthly chart. |
 | 6 | [phase-6.md](phase-6.md) | Integration: end-to-end browser test, `zakat:demo` family, in-app rules page, submission notes. |
+| 7 | [phase-7.md](phase-7.md) | Tooling: Claude Code skills and plugins for the next phases; no app code. |
 
 ## Working rules for this feature
 
