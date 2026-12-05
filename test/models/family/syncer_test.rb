@@ -78,6 +78,12 @@ class Family::SyncerTest < ActiveSupport::TestCase
     end
   end
 
+  test "recalculates Zakat for members who have it on after sync" do
+    @family.expects(:evaluate_zakat_later).once
+
+    Family::Syncer.new(@family).perform_post_sync
+  end
+
   private
     def syncable_item_associations
       Family.reflect_on_all_associations(:has_many).select do |association|

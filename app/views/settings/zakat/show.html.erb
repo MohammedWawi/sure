@@ -1,0 +1,50 @@
+<%= content_for :page_title, t(".page_title") %>
+
+<%= settings_section title: t(".zakat_title"), subtitle: t(".zakat_subtitle") do %>
+  <%= styled_form_with model: @setting, url: settings_zakat_path, method: :patch, class: "space-y-4", data: { controller: "auto-submit-form" } do |form| %>
+    <div class="flex items-center justify-between gap-4">
+      <div class="space-y-1">
+        <p class="text-sm" id="zakat_enabled_label"><%= t(".enabled") %></p>
+        <p class="text-secondary text-sm"><%= t(".enabled_hint") %></p>
+      </div>
+      <%= render DS::Toggle.new(id: "zakat_setting_enabled", name: "zakat_setting[enabled]", checked: @setting.enabled?,
+            "aria-labelledby": "zakat_enabled_label", data: { auto_submit_form_target: "auto" }) %>
+    </div>
+    <% if @setting.enabled? %>
+      <%= render DS::Link.new(text: t(".see_results"), href: zakat_path, variant: :secondary, icon: "arrow-right", icon_position: :right) %>
+    <% end %>
+  <% end %>
+<% end %>
+
+<% if @setting.enabled? %>
+  <%= settings_section title: t(".calculation_title"), subtitle: t(".calculation_subtitle") do %>
+    <%= styled_form_with model: @setting, url: settings_zakat_path, method: :patch, class: "space-y-4", data: { controller: "auto-submit-form" } do |form| %>
+      <% if @setting.errors.any? %>
+        <%= render DS::Alert.new(message: @setting.errors.full_messages.to_sentence, variant: :error) %>
+      <% end %>
+      <%= form.select :nisab_metal, ZakatSetting::NISAB_METALS.map { |value| [ t(".nisab_metal.#{value}"), value ] },
+            { label: t(".nisab_metal.label") }, { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :year_type, ZakatSetting::YEAR_TYPES.map { |value| [ t(".year_type.#{value}"), value ] },
+            { label: t(".year_type.label") }, { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :hawl_method, ZakatSetting::HAWL_METHODS.map { |value| [ t(".hawl_method.#{value}"), value ] },
+            { label: t(".hawl_method.label") }, { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :zakat_base, ZakatSetting::ZAKAT_BASES.map { |value| [ t(".zakat_base.#{value}"), value ] },
+            { label: t(".zakat_base.label") }, { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :currency, currency_picker_options_for_family(extra: [ @setting.calculation_currency ]),
+            { label: t(".currency.label"), selected: @setting.calculation_currency }, { data: { auto_submit_form_target: "auto" } } %>
+      <%= form.select :ownership_basis, ZakatSetting::OWNERSHIP_BASES.map { |value| [ t(".ownership_basis.#{value}"), value ] },
+            { label: t(".ownership_basis.label") }, { data: { auto_submit_form_target: "auto" } } %>
+      <p class="text-xs text-secondary"><%= t(".prices_note") %></p>
+    <% end %>
+  <% end %>
+
+  <div id="zakat-accounts" class="space-y-4">
+    <%= settings_section title: t(".assets_title"), subtitle: t(".assets_subtitle") do %>
+      <%= render "settings/zakat/board", entries: @board.assets, kind: :asset %>
+    <% end %>
+
+    <%= settings_section title: t(".liabilities_title"), subtitle: t(".liabilities_subtitle") do %>
+      <%= render "settings/zakat/board", entries: @board.liabilities, kind: :liability %>
+    <% end %>
+  </div>
+<% end %>

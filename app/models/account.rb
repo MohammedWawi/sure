@@ -19,6 +19,7 @@ class Account < ApplicationRecord
   belongs_to :import, optional: true
 
   has_many :account_shares, dependent: :destroy
+  has_many :zakat_account_choices, dependent: :delete_all
   has_many :shared_users, through: :account_shares, source: :user
   has_many :import_mappings, as: :mappable, dependent: :destroy, class_name: "Import::Mapping"
   has_many :entries, dependent: :destroy
@@ -33,7 +34,6 @@ class Account < ApplicationRecord
   has_many :goal_accounts, dependent: :destroy
   has_many :goals, through: :goal_accounts
   has_many :goal_pledges, dependent: :destroy
-  has_one :zakat_account_setting, dependent: :destroy
   # Inverse for recurring transfers where this account is the destination.
   # Account#recurring_transactions only matches account_id; without this
   # association, destroying the destination account would hit the FK
@@ -980,6 +980,12 @@ class Account < ApplicationRecord
   # they keep showing them.
   def hides_balance_updates_by_default?
     linked? && balance_type != :non_cash
+  end
+
+  # The activity Filter menu offers to show synced balance updates on an
+  # account that hides them by default, once it has any.
+  def offers_balance_updates_filter?
+    hides_balance_updates_by_default? && entries.balance_updates.exists?
   end
 
   def owned_by?(user)

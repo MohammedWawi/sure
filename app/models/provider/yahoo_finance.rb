@@ -1,7 +1,7 @@
 require "set"
 
 class Provider::YahooFinance < Provider
-  include ExchangeRateConcept, SecurityConcept
+  include ExchangeRateConcept, SecurityConcept, MetalPriceConcept
   extend SslConfigurable
 
   # Subclass so errors caught in this provider are raised as Provider::YahooFinance::Error
@@ -404,6 +404,30 @@ class Provider::YahooFinance < Provider
     rescue JSON::ParserError => e
       raise Error, "Invalid response format: #{e.message}"
     end
+  end
+
+  # COMEX front-month futures, quoted in US dollars per troy ounce. They are
+  # the keyless daily series Yahoo offers for gold and silver; the front
+  # month trades within a fraction of a percent of spot.
+  METAL_SYMBOLS = { "gold" => "GC=F", "silver" => "SI=F" }.freeze
+
+  def fetch_metal_prices(metal:, start_date:, end_date:)
+    symbol = METAL_SYMBOLS.fetch(metal.to_s) { raise ArgumentError, "unknown metal #{metal}" }
+    response = fetch_security_prices(symbol: symbol, start_date: start_date, end_date: end_date)
+    return response unless response.success?
+
+    prices = response.data.filter_map do |price|
+      next unless price.price.to_d.positive?
+
+      Provider::MetalPriceConcept::Price.new(
+        metal: metal.to_s,
+        date: price.date,
+        price_per_gram: (price.price.to_d / TROY_OUNCE_GRAMS).round(8),
+        currency: price.currency
+      )
+    end
+
+    Provider::Response.new(success?: true, data: prices, error: nil)
   end
 
   private

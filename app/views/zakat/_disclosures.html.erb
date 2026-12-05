@@ -1,0 +1,13 @@
+<%# locals: (evaluation:) %>
+<section class="bg-container rounded-xl shadow-border-xs px-4 py-3" aria-label="<%= t(".title", count: evaluation.disclosures.size) %>">
+  <%= render DS::Disclosure.new(title: t(".title", count: evaluation.disclosures.size)) do %>
+    <p class="text-sm text-secondary"><%= t(".hint") %></p>
+    <ul class="mt-2 space-y-1 list-disc pl-5 text-sm text-primary">
+      <% evaluation.disclosures.each do |disclosure| %>
+        <% name = disclosure["account_id"].present? ? disclosure["account_name"] : t("zakat.metals.#{disclosure["account_name"]}").capitalize %>
+        <% date = disclosure["date"].present? ? format_date(Date.parse(disclosure["date"])) : nil %>
+        <li><%= date ? t(".#{disclosure["kind"]}", name: name, date: date) : t(".#{disclosure["kind"]}_none", name: name) %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

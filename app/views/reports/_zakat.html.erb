@@ -1,0 +1,37 @@
+<%# locals: (evaluation:, period:) %>
+<% due = evaluation.completed_in(period) %>
+<% running = evaluation.running_hawl %>
+<div class="@container space-y-4">
+  <p class="text-sm text-secondary"><%= t(".description") %></p>
+
+  <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+    <div class="bg-container border border-primary rounded-lg p-4 space-y-2">
+      <h3 class="text-sm font-medium text-secondary"><%= t(".due_in_period") %></h3>
+      <% if due.any? %>
+        <p class="text-2xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
+          <%= format_money(Money.new(due.sum(&:zakat_amount), evaluation.currency)) %>
+        </p>
+        <%= render DS::Table.new(rows: due, label: t(".due_in_period")) do |table| %>
+          <% table.with_column(t(".due_on")) { |hawl| format_date(hawl.ends_on) } %>
+          <% table.with_column(t(".base"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.base_money) } %>
+          <% table.with_column(t(".zakat"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.zakat_amount_money) } %>
+        <% end %>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".none_due") %></p>
+      <% end %>
+    </div>
+
+    <div class="bg-container border border-primary rounded-lg p-4 space-y-2">
+      <h3 class="text-sm font-medium text-secondary"><%= t(".current") %></h3>
+      <% if running %>
+        <p class="text-sm text-primary">
+          <%= t(".running", started: format_date(running.started_on), ends: format_date(running.ends_on), amount: format_money(running.zakat_amount_money)) %>
+        </p>
+      <% else %>
+        <p class="text-sm text-secondary"><%= t(".no_hawl") %></p>
+      <% end %>
+    </div>
+  </div>
+
+  <%= render DS::Link.new(text: t(".see_details"), href: zakat_path, variant: :secondary, icon: "arrow-right", icon_position: :right) %>
+</div>

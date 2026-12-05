@@ -1,0 +1,24 @@
+<%# locals: (entries:, kind:) %>
+<div class="@container" data-controller="zakat-board">
+  <div class="grid grid-cols-1 @2xl:grid-cols-2 gap-4">
+    <% [ true, false ].each do |counted| %>
+      <% column = entries.select { |entry| entry.counted == counted } %>
+      <section class="rounded-xl border border-dashed border-secondary bg-surface-inset p-3 space-y-2 min-h-32 transition-colors"
+               aria-labelledby="zakat-<%= kind %>-<%= counted %>"
+               data-zakat-board-target="column"
+               data-counted="<%= counted %>"
+               data-action="dragover->zakat-board#over dragleave->zakat-board#leave drop->zakat-board#drop">
+        <header class="flex items-center justify-between px-1">
+          <h3 id="zakat-<%= kind %>-<%= counted %>" class="text-sm font-medium text-primary"><%= t(".#{kind}.#{counted}") %></h3>
+          <span class="text-xs text-secondary"><%= column.size %></span>
+        </header>
+        <% column.each do |entry| %>
+          <%= render "settings/zakat/account_card", entry: entry %>
+        <% end %>
+        <% if column.empty? %>
+          <p class="text-xs text-subdued px-1 py-6 text-center"><%= t(".drop_here") %></p>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
+</div>
