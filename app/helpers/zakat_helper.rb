@@ -40,8 +40,12 @@ module ZakatHelper
     end
   end
 
+  # The rule's ID, linking to its section of the in-app rules page.
   def zakat_rule_pill(rule_key)
-    render DS::Pill.new(label: Zakat::Rules.rule_id(rule_key), tone: :gray)
+    link_to rules_zakat_path(anchor: Zakat::Rules.rule(rule_key)[:anchor]),
+            title: t("zakat.rules.pill_title", id: Zakat::Rules.rule_id(rule_key)), class: "inline-flex" do
+      render DS::Pill.new(label: Zakat::Rules.rule_id(rule_key), tone: :gray)
+    end
   end
 
   def zakat_line_amount(line)

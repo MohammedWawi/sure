@@ -132,6 +132,41 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat-accounts", text: /#{Regexp.escape(I18n.t("zakat.accounts.hidden.one", count: 1))}/, count: 0
   end
 
+  test "the rules page renders RULES.md with an anchor for every rule" do
+    get rules_zakat_url
+
+    assert_response :success
+    assert_select "h1", text: I18n.t("zakat.rules.title")
+    Zakat::Rules::RULE_SECTIONS.each_value do |section|
+      assert_select "[id=?]", section[:anchor], count: 1
+    end
+    assert_select "a[target=_blank][rel]", minimum: 1
+  end
+
+  test "every table in RULES.md renders as a table, not as raw Markdown" do
+    tables = File.read(Rails.root.join(Zakat::Rules::RULES_DOC_PATH)).scan(/^\s*\| ---/).size
+
+    get rules_zakat_url
+
+    assert_select "table", count: tables
+    assert_select "p", text: /\| ---/, count: 0
+  end
+
+  test "rule pills on the page link to the rules page" do
+    get zakat_url
+
+    assert_select "#zakat-calculation a[href=?]", rules_zakat_path(anchor: Zakat::Rules.rule(:nisab)[:anchor])
+    assert_select "a[href=?]", rules_zakat_path, minimum: 1
+  end
+
+  test "the rules page is behind the preview gate" do
+    set_preferences("preview_features_enabled" => false)
+
+    get rules_zakat_url
+
+    assert_redirected_to root_path
+  end
+
   test "the nav shows Zakat only with preview access and Zakat turned on" do
     get zakat_url
     assert_select "a[href=?]", zakat_path, minimum: 1

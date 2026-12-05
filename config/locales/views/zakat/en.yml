@@ -72,12 +72,17 @@ en:
         zakatable: Zakatable
       save: Save
       title: Zakat settings for your family
+    rules:
+      description: The rules, sources and limits the estimate follows. Each rule ID on the Zakat page links to its section here.
+      pill_title: Read rule %{id}
+      title: Zakat rules
     show:
       disclaimer: This is an estimate to help you plan. Check it with a scholar you trust before you pay.
       'off':
         action: Open Preferences
         description: Turn on Show Zakat in Preferences to see an estimate of your Zakat.
         title: Zakat is turned off
+      rules_link: Read the rules, sources and limits.
       subtitle: An estimate of the Zakat due on your family's wealth, worked out from your accounts every day.
       title: Zakat
     summary:

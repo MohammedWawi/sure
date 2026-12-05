@@ -21,4 +21,19 @@ class ZakatController < ApplicationController
 
     @breadcrumbs = [ [ t("breadcrumbs.home"), root_path ], [ t("breadcrumbs.zakat"), nil ] ]
   end
+
+  # The rules the estimate follows, rendered from docs/zakat/RULES.md so the
+  # page and the document never drift. Header ids match the anchors in
+  # Zakat::Rules::RULE_SECTIONS, which the rule pills link to.
+  def rules
+    renderer = Redcarpet::Render::HTML.new(with_toc_data: true, link_attributes: { target: "_blank", rel: "noopener noreferrer" })
+    markdown = Redcarpet::Markdown.new(renderer, autolink: true, tables: true, fenced_code_blocks: true, superscript: true)
+    @rules_html = markdown.render(File.read(Rails.root.join(Zakat::Rules::RULES_DOC_PATH)))
+
+    @breadcrumbs = [
+      [ t("breadcrumbs.home"), root_path ],
+      [ t("breadcrumbs.zakat"), zakat_path ],
+      [ t("breadcrumbs.zakat_rules"), nil ]
+    ]
+  end
 end

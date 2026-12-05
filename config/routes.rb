@@ -508,7 +508,9 @@ Rails.application.routes.draw do
 
   # Zakat estimate (preview). The family's profile, metal prices and account
   # treatments are edited from the same page.
-  resource :zakat, only: :show, controller: "zakat"
+  resource :zakat, only: :show, controller: "zakat" do
+    get :rules
+  end
   scope "zakat", as: "zakat" do
     resource :profile, only: :update, controller: "zakat_profiles"
     resources :metal_prices, only: %i[create destroy], controller: "zakat_metal_prices" do

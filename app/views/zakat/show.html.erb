@@ -19,7 +19,10 @@
     <%= render "zakat/profile_form", profile: @profile, editable: @profile_editable %>
     <%= render "zakat/prices", prices: @prices, new_price: @new_price %>
 
-    <p class="text-xs text-secondary"><%= t(".disclaimer") %></p>
+    <p class="text-xs text-secondary">
+      <%= t(".disclaimer") %>
+      <%= link_to t(".rules_link"), rules_zakat_path, class: "text-link underline" %>
+    </p>
   <% else %>
     <%= render DS::EmptyState.new(icon: "hand-coins", title: t(".off.title"), description: t(".off.description")) do |empty_state| %>
       <% empty_state.with_action do %>

@@ -14,16 +14,32 @@ The feature gives an **estimate** from the records in Sure. It is not a fatwa.
   school follows, on the same settings card. The card names the school or standard behind each
   choice, and every explanation starts by stating the three choices in use:
 
-  | Choice | Options (default first) | Basis |
-  | --- | --- | --- |
-  | Year | **Lunar**, 354 days, Zakat at **2.5%**; or **Solar** (Gregorian), the same date each year, at about **2.577%** | R1, R1b |
-  | Hawl method | **Majority**: net wealth must stay at or above each day's nisab; or **Ḥanafī**: only the first and last day are checked | Mālikī, Shāfiʿī and Ḥanbalī schools; Ḥanafī school (R1c) |
-  | Nisab | **Gold**, 85 g; or **Silver**, 595 g, each × that metal's price per gram for the day | AAOIFI Sharīʿah Standard No. 35 (R1a) |
+| Choice | Options (default first) | Basis |
+| --- | --- | --- |
+| Year | **Lunar**, 354 days, Zakat at **2.5%**; or **Solar** (Gregorian), the same date each year, at about **2.577%** | R1, R1b |
+| Hawl method | **Majority**: net wealth must stay at or above each day's nisab; or **Ḥanafī**: only the first and last day are checked | Mālikī, Shāfiʿī and Ḥanbalī schools; Ḥanafī school (R1c) |
+| Nisab | **Gold**, 85 g; or **Silver**, 595 g, each × that metal's price per gram for the day | AAOIFI Sharīʿah Standard No. 35 (R1a) |
 
-  The defaults are not one whole madhhab: the hawl rule is the majority (jumhūr) view of three
-  schools, and the nisab weights follow AAOIFI. The settings card says exactly this rather than
-  naming a single school. The choices live together in `Zakat::Rules::OPTIONS`, and the
-  calculator refuses any value not listed there.
+The defaults are not one whole madhhab: the hawl rule is the majority (jumhūr) view of three
+schools, and the nisab weights follow AAOIFI. The settings card says exactly this rather than
+naming a single school. The choices live together in `Zakat::Rules::OPTIONS`, and the
+calculator refuses any value not listed there.
+
+- **One page.** The Zakat page (`/zakat`, a preview feature) shows the amount due or projected, a
+  table of every amount counted with its rule, the numbered steps behind the figure, a month-by-month
+  chart, and the forms for the anniversary, jewellery and debt rules, metal prices and each
+  account's treatment. Each member sees the accounts they may see, edits the treatments of the
+  accounts they control, and family admins edit the family settings. This document is served
+  inside the app from that page.
+- **Prices fetched when needed.** A missing gold or silver price is fetched from Sure's exchange
+  rate provider and saved, when that provider quotes metals; otherwise the page names the price
+  and it can be entered by hand.
+- **Live, not stored.** Every figure is worked out from the family's balances when the page opens.
+  Adding, editing, deleting or importing an entry, even a backdated one, changes the result after
+  the next sync. `test/system/zakat_flow_test.rb` proves it in a browser.
+- **A demo family.** `bin/rails zakat:demo` builds a family with cash in two currencies, a
+  brokerage account, a 401(k), a home, a mortgage and a credit card, with two years of history,
+  gold and silver prices and an anniversary 45 days away.
 
 ## Contents
 
@@ -319,7 +335,7 @@ Each case below has a test in `test/models/zakat/`.
 
 ## Not supported
 
-These cases are listed on the Zakat page as well.
+The Zakat page links to this document, so these limits are one click from the estimate.
 
 - Agricultural produce (*ʿushr*), livestock, and buried treasure or mining (*rikāz*).
 - Zakat al-fitr.
