@@ -176,6 +176,22 @@ module ApplicationHelper
     )
   end
 
+  # The Zakat estimate. Preview-gated, and shown only to users who turned on
+  # Show Zakat in Preferences, since Zakat applies to Muslim households only.
+  def zakat_nav_item
+    return nil unless Current.user&.zakat_enabled?
+
+    preview_gated_nav_item(
+      {
+        name: t("layouts.application.nav.zakat"),
+        path: zakat_path,
+        icon: "hand-coins",
+        icon_custom: false,
+        active: page_active?(zakat_path)
+      }
+    )
+  end
+
   # Wrapper around I18n.l to support custom date formats
   def format_date(object, format = :default, options = {})
     date = object.to_date

@@ -1,0 +1,33 @@
+<%# locals: (prices:, new_price:) %>
+<section id="zakat-prices" class="space-y-3">
+  <div>
+    <h2 class="text-lg font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-sm text-secondary"><%= t(".description") %></p>
+  </div>
+
+  <%= render DS::Card.new do %>
+    <%= styled_form_with model: new_price, url: zakat_metal_prices_path, scope: :zakat_metal_price, class: "space-y-4" do |form| %>
+      <%= form.date_field :date, label: t(".date"), required: true %>
+      <%= form.select :metal, Zakat::Rules::METALS.map { |metal| [ zakat_metal_label(metal).capitalize, metal.to_s ] }, { label: t(".metal") } %>
+      <%= form.money_field :price_per_gram, label: t(".price_per_gram"), required: true %>
+      <%= form.submit t(".add") %>
+    <% end %>
+  <% end %>
+
+  <% if prices.any? %>
+    <%= render DS::Table.new(rows: prices, label: t(".table_label")) do |table| %>
+      <% table.with_column(t(".date")) { |price| format_date(price.date) } %>
+      <% table.with_column(t(".metal")) { |price| zakat_metal_label(price.metal).capitalize } %>
+      <% table.with_column(t(".price_per_gram"), numeric: true) { |price| format_money(price.price_per_gram_money) } %>
+      <% table.with_column(t(".source")) { |price| t(".sources.#{price.source}") } %>
+      <% table.with_column("", align: :right) do |price| %>
+        <%= render DS::Button.new(
+              text: t(".delete"),
+              variant: :ghost,
+              href: zakat_metal_price_path(price),
+              method: :delete,
+              confirm: CustomConfirm.for_resource_deletion(t(".price_resource"))) %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

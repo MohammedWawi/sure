@@ -13,18 +13,29 @@
 # Nothing is stored: every call reads the current balances, prices and
 # payments, so the result follows added, edited, deleted and imported entries.
 # Family#zakat_assessment caches the result until the family's data changes.
+#
+# `accounts` limits the assessment to a scope of the family's accounts: a
+# viewer's assessment covers only the accounts they may see, as the rest of
+# Sure does, so a private account's balance never shows in another member's
+# figure.
 class Zakat::Assessment
   # status: :not_set_up, :missing_price, :invalid_price, :below_nisab,
   # :hawl_incomplete or :due.
   #
   # Amounts are Money in `currency`, or nil when they cannot be worked out
   # (not set up, or no usable metal price). `price_problem_on` is the first
-  # day without a usable price when the status is about the price.
+  # day without a usable price when the status is about the price, and
+  # `price_fetch` the Zakat::MetalPriceFetcher::Outcome of the attempt to
+  # fetch it, when one was made and failed.
   Result = Data.define(
     :status, :as_of, :currency, :options, :anniversary_date, :year_start, :due_date, :hawl,
     :lines, :net, :nisab, :price_per_gram, :price_problem_on, :amount_if_due, :due, :paid, :remaining,
-    :steps, :events, :warnings, :needs_review, :months
+    :steps, :events, :warnings, :needs_review, :accounts, :months, :price_fetch
   ) do
+    def initialize(price_fetch: nil, **rest)
+      super
+    end
+
     def set_up?
       status != :not_set_up
     end
@@ -45,6 +56,11 @@ class Zakat::Assessment
   # An account whose automatic treatment the user should confirm.
   Review = Data.define(:account_id, :account_name, :treatment)
 
+  # How one active account counts: Zakat::AccountClassifier's result, with
+  # what the treatment form needs. percent is nil for a debt.
+  AccountTreatment = Data.define(:account_id, :account_name, :liability, :treatment, :default_treatment, :kind,
+                                 :percent, :rule_key, :source, :needs_review, :chosen_percent)
+
   # kind: :hawl_started_after_anniversary, :payments_not_converted, or a
   # Zakat::WealthSeries warning kind.
   Warning = Data.define(:kind, :account_id, :account_name, :date) do
@@ -53,13 +69,14 @@ class Zakat::Assessment
     end
   end
 
-  attr_reader :family, :as_of, :options, :profile
+  attr_reader :family, :as_of, :options, :profile, :accounts
 
-  def initialize(family, as_of: Date.current, profile: family.zakat_profile, **options)
+  def initialize(family, as_of: Date.current, profile: family.zakat_profile, accounts: family.accounts, **options)
     @family = family
     @as_of = as_of
     @options = Zakat::Rules.resolve_options(options)
     @profile = profile
+    @accounts = accounts
   end
 
   def result
@@ -88,7 +105,7 @@ class Zakat::Assessment
   end
 
   def series
-    @series ||= Zakat::WealthSeries.new(family, from: year_start, to: as_of, profile: profile)
+    @series ||= Zakat::WealthSeries.new(family, from: year_start, to: as_of, profile: profile, accounts: accounts)
   end
 
   def price_series
@@ -151,6 +168,7 @@ class Zakat::Assessment
         events: tracker.events,
         warnings: warnings,
         needs_review: needs_review,
+        accounts: account_treatments,
         months: priced ? Zakat::MonthlyBreakdown.new(self).rows : []
       )
     end
@@ -161,7 +179,7 @@ class Zakat::Assessment
         anniversary_date: profile&.anniversary_date, year_start: nil, due_date: nil, hawl: nil,
         lines: [], net: nil, nisab: nil, price_per_gram: nil, price_problem_on: nil,
         amount_if_due: nil, due: nil, paid: nil, remaining: nil, steps: [], events: [],
-        warnings: [], needs_review: needs_review, months: []
+        warnings: [], needs_review: needs_review, accounts: account_treatments, months: []
       )
     end
 
@@ -203,11 +221,32 @@ class Zakat::Assessment
     end
 
     def needs_review
-      classifier = Zakat::AccountClassifier.new(profile: profile)
+      account_treatments.select(&:needs_review).map do |account|
+        Review.new(account_id: account.account_id, account_name: account.account_name, treatment: account.treatment)
+      end
+    end
 
-      family.accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).filter_map do |account|
-        classification = classifier.classify(account)
-        Review.new(account_id: account.id, account_name: account.name, treatment: classification.treatment) if classification.needs_review
+    def account_treatments
+      @account_treatments ||= begin
+        classifier = Zakat::AccountClassifier.new(profile: profile)
+
+        accounts.where(status: "active").includes(:accountable, :zakat_account_setting).order(:name).map do |account|
+          classification = classifier.classify(account)
+
+          AccountTreatment.new(
+            account_id: account.id,
+            account_name: account.name,
+            liability: account.liability?,
+            treatment: classification.treatment,
+            default_treatment: classifier.default_treatment(account).to_sym,
+            kind: classification.kind,
+            percent: classification.percent,
+            rule_key: classification.rule_key,
+            source: classification.source,
+            needs_review: classification.needs_review,
+            chosen_percent: account.zakat_account_setting&.zakatable_percent
+          )
+        end
       end
     end
 

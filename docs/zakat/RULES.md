@@ -263,9 +263,17 @@ property and unclassified Other assets are flagged for the user to confirm.
   does it.
 - Amounts in other currencies are converted to the family currency using the exchange rate of
   **the day being checked**, not today's rate.
-- The price per gram of the chosen metal comes from the user, by date (later, possibly a price
-  provider). It is the only outside data used. Without a price above zero, the estimate is withheld
-  rather than guessed.
+- The price per gram of the chosen metal is the only outside data used. When the day the estimate
+  needs has no price, Sure uses a gold (XAU) or silver (XAG) rate it already stores for that day or
+  the few days before, else asks its exchange rate provider, divides the troy ounce by 31.1034768
+  into grams, and saves it under the quote's own date, so it is asked once. A quote dated after the
+  day is never used, so a later price cannot set an earlier day's nisab. A user can also enter a price by date. Without a price above zero (no provider
+  that quotes metals, or no answer), the estimate is withheld rather than guessed, and the page
+  names the missing price.
+- Each member sees an estimate over **the accounts they may see** in Sure. An account that is not
+  shared with them is left out of their figure and their list. How an account counts can be changed
+  by its owner and by members with full control of it; the family's anniversary, jewellery rule and
+  debt rule by family admins.
 - Zakat results are **not stored**. They are worked out from the records each time the page is
   opened, so they always follow added, edited, deleted and imported entries, including old ones.
   The result is cached only until a sync finishes or a Zakat input (profile, account treatment,
@@ -292,6 +300,8 @@ Each case below has a test in `test/models/zakat/`.
 | A day with no balance or price row | The last known value carries forward, as on Sure's balance sheet. |
 | Amounts in another currency | Refused by the calculator; they must be converted at the date being checked first. |
 | No exchange rate on or before a date for an account in another currency | That account is left out of that day and the page shows a warning naming it. The rate is never guessed. |
+| A debt in another currency with no exchange rate, under the **None** debt rule | Nothing is subtracted and no warning is shown, because the debt needs no conversion. |
+| The price provider answers with a quote dated after the day asked for | The quote is not used. The day stays unpriced and the page offers a retry. |
 | An account is disabled, a draft or being deleted | It is left out. Only active accounts are read. |
 | A bank account is overdrawn | The negative balance lowers net wealth, like a debt. |
 | An investment account holds cash and shares | The cash counts in full (R2); the holdings count at the account's percentage (R5). |
@@ -327,7 +337,8 @@ These cases are listed on the Zakat page as well.
 - **A madhhab preset.** One choice that sets the year, hawl method and nisab metal together for a
   school, while still allowing each to be changed.
 - **The Shāfiʿī view on debts** (R10) as a further choice.
-- **Automatic gold and silver prices** from a price provider instead of manual entry.
+- **A dedicated metals price source**, so prices are fetched when the exchange rate provider in
+  use does not quote gold and silver (the keyless default does not).
 - **Per-person Zakat** inside one family, for members who pay separately.
 
 ## Sources
