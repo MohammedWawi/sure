@@ -65,6 +65,23 @@ class Zakat::Evaluator
     "below_nisab"
   end
 
+  # An estimate for each of the last 12 months: the Zakat that would be due
+  # if a hawl completed on the month's last day (or today, for this month).
+  # Zero below nisab; nil where wealth or nisab is unknown.
+  def months
+    return [] if wealth.dates.empty?
+
+    first_month = [ wealth.dates.first, as_of << 11 ].max.beginning_of_month
+    (first_month..as_of).map(&:beginning_of_month).uniq.map do |month|
+      date = [ month.end_of_month, as_of ].min
+      amount, threshold = wealth.net[date], nisab.nisab[date]
+      zakat = if amount && threshold
+        amount >= threshold && amount.positive? ? amount * setting.rate : 0
+      end
+      { month: month, date: date, wealth: amount, nisab: threshold, zakat: zakat&.round(4) }
+    end
+  end
+
   private
     def market_data
       Zakat::MarketData.new(board: board, currency: currency, metal: setting.nisab_metal, to: as_of)
@@ -81,6 +98,7 @@ class Zakat::Evaluator
         settings: setting.snapshot,
         lines: wealth.lines.map { |line| line.to_h.transform_values { |value| value.is_a?(Numeric) ? value.to_s : value } },
         disclosures: (wealth.disclosures + nisab.disclosures).map { |disclosure| disclosure.to_h.transform_values(&:to_s) },
+        months: months.map { |month| month.transform_values { |value| value&.to_s } },
         evaluated_at: Time.current
       }
     end

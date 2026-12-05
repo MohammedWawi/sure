@@ -45,8 +45,12 @@ class Zakat::NisabSeries
     list = []
     missing = price_per_gram.select { |_, price| price.nil? }.keys
     if missing.any?
-      kind = prices.keys.first.nil? || missing.first < prices.keys.first ? :missing_metal_price : :missing_exchange_rate
-      list << Disclosure.new(kind: kind, account_id: nil, account_name: metal, date: missing.first)
+      if prices.keys.first.nil? || missing.first < prices.keys.first
+        # Prices start later than the history: name the day they start.
+        list << Disclosure.new(kind: :missing_metal_price, account_id: nil, account_name: metal, date: prices.keys.first)
+      else
+        list << Disclosure.new(kind: :missing_exchange_rate, account_id: nil, account_name: metal, date: missing.first)
+      end
     end
 
     latest = prices.keys.select { |date| date <= to }.max

@@ -34,7 +34,9 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat-hawls-title"
     assert_select "td", text: /#{I18n.t("zakat.hawls.reasons.below_nisab")}/
     assert_select "td", text: "Checking Account"
-    assert_match "No exchange rate for Checking Account", response.body
+    assert_match "Checking Account: no exchange rate from", response.body
+    assert_select "details summary", text: /1 gap in your data/
+    assert_select "#zakat-months-title"
     assert_select "#zakat-basis-title"
     assert_equal 3, evaluation.hawls.count
   end
@@ -61,6 +63,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
         settings: user.zakat_setting.snapshot.stringify_keys, evaluated_at: Time.current,
         lines: [ { "account_id" => accounts(:depository).id, "name" => "Checking Account", "liability" => false, "balance" => "5000",
                    "currency" => "USD", "owners" => 1, "percent" => "100", "counted" => true, "amount" => "5000" } ],
+        months: [ { "month" => "2026-05-01", "date" => "2026-05-31", "wealth" => "4000", "nisab" => "850", "zakat" => "100" },
+                  { "month" => "2026-06-01", "date" => "2026-06-15", "wealth" => "500", "nisab" => "850", "zakat" => "0" } ],
         disclosures: [ { "kind" => "missing_exchange_rate", "account_id" => accounts(:depository).id, "account_name" => "Checking Account", "date" => start.to_s } ]
       )
       hawl = { start_wealth: 1_000, start_nisab: 850, minimum_wealth: 900, minimum_on: start + 10, latest_wealth: 1_000, rate: 0.025, base: 1_000, zakat_amount: 25 }

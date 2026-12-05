@@ -39,6 +39,10 @@ prices for the nisab metals that members chose.
 | Accounts | counted or not, and a percentage, for each asset; deducted or not for each liability | see BR17 |
 
 Results are on a separate page, `/zakat`, and in a Zakat section of Reports.
+The page also charts an estimate for each of the last 12 months: the Zakat
+that would be due if a hawl completed at the month's end (zero below nisab),
+stored with the evaluation (`ZakatEvaluation#months`). Gaps in the data are
+listed in one collapsed panel.
 
 ## Rules
 

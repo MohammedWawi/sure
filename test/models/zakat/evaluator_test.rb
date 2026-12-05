@@ -60,7 +60,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
 
     assert_equal @start + 20, evaluation.hawls.sole.started_on
     disclosure = evaluation.disclosures.find { |item| item["kind"] == "missing_metal_price" }
-    assert_equal @start.to_s, disclosure["date"]
+    assert_equal (@start + 20).to_s, disclosure["date"], "names the day prices start"
   end
 
   test "the silver nisab and a solar year follow the person's settings" do
@@ -104,6 +104,17 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     ExchangeRate.expects(:import_provider_rates).never
 
     Zakat::Evaluator.new(@josh, as_of: @start + 5).evaluate!(import: true)
+  end
+
+  test "estimates the Zakat for each of the last 12 months, as if a hawl completed at its end" do
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000, Date.new(2025, 2, 10) => 500, Date.new(2025, 3, 5) => 4_000 })
+
+    months = evaluate(Date.new(2025, 3, 20)).months
+
+    assert_equal [ "2025-01-01", "2025-02-01", "2025-03-01" ], months.map { |month| month["month"] }
+    assert_equal [ "25.0", "0.0", "100.0" ], months.map { |month| BigDecimal(month["zakat"]).round(2).to_s }
+    assert_equal [ "2025-01-31", "2025-02-28", "2025-03-20" ], months.map { |month| month["date"] }
+    assert_equal BigDecimal("4000"), BigDecimal(months.last["wealth"])
   end
 
   private

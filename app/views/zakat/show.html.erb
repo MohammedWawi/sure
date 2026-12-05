@@ -16,6 +16,7 @@
 <% else %>
   <div class="space-y-6">
     <%= render "zakat/summary", evaluation: @evaluation %>
+    <%= render "zakat/months", evaluation: @evaluation if @evaluation.months.any? %>
     <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>
     <%= render "zakat/completed", evaluation: @evaluation %>
     <%= render "zakat/hawls", evaluation: @evaluation %>

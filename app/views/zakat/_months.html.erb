@@ -1,0 +1,42 @@
+<%# locals: (evaluation:) %>
+<% months = evaluation.months %>
+<% top = months.filter_map { |month| month["zakat"]&.to_d }.max.to_d %>
+<section aria-labelledby="zakat-months-title" class="bg-container rounded-xl shadow-border-xs p-4 lg:p-6 space-y-4">
+  <div class="space-y-1">
+    <h2 id="zakat-months-title" class="text-base font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-sm text-secondary"><%= t(".subtitle") %></p>
+  </div>
+
+  <div class="flex items-end gap-0.5 h-40 border-b border-secondary" aria-hidden="true">
+    <% months.each_with_index do |month, index| %>
+      <% zakat = month["zakat"]&.to_d %>
+      <% label = Date.parse(month["month"]) %>
+      <% share = top.positive? && zakat ? (zakat / top * 100).round(1) : 0 %>
+      <div class="group relative flex-1 h-full flex flex-col justify-end items-center"
+           title="<%= l(label, format: "%B %Y") %>: <%= zakat ? format_money(Money.new(zakat, evaluation.currency)) : t(".unknown") %>">
+        <div class="<%= class_names("w-full max-w-10 rounded-t bg-inverse group-hover:opacity-80", "opacity-50": index == months.size - 1) %>"
+             style="height: <%= share %>%"></div>
+      </div>
+    <% end %>
+  </div>
+  <div class="flex gap-0.5 -mt-2" aria-hidden="true">
+    <% months.each do |month| %>
+      <span class="flex-1 text-center text-xs text-secondary truncate"><%= l(Date.parse(month["month"]), format: "%b") %></span>
+    <% end %>
+  </div>
+
+  <%= render DS::Disclosure.new(title: t(".table")) do %>
+    <%= render DS::Table.new(rows: months.reverse, label: t(".title")) do |table| %>
+      <% table.with_column(t(".month")) { |month| l(Date.parse(month["month"]), format: "%B %Y") } %>
+      <% table.with_column(t(".wealth"), numeric: true, class: "privacy-sensitive") do |month| %>
+        <%= month["wealth"] ? format_money(Money.new(month["wealth"].to_d, evaluation.currency)) : t(".unknown") %>
+      <% end %>
+      <% table.with_column(t(".nisab"), numeric: true) do |month| %>
+        <%= month["nisab"] ? format_money(Money.new(month["nisab"].to_d, evaluation.currency)) : t(".unknown") %>
+      <% end %>
+      <% table.with_column(t(".zakat"), numeric: true, class: "privacy-sensitive") do |month| %>
+        <%= month["zakat"] ? format_money(Money.new(month["zakat"].to_d, evaluation.currency)) : t(".unknown") %>
+      <% end %>
+    <% end %>
+  <% end %>
+</section>

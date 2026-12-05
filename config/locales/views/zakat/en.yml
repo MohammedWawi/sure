@@ -37,11 +37,27 @@ en:
       unknown: Unknown
       evaluated: As of %{date}, worked out %{time}.
     disclosures:
-      title: Missing data
-      history_starts_later: "%{name} has no balance history before %{date}. Earlier days are not counted."
-      missing_exchange_rate: No exchange rate for %{name} on %{date}. Those days are treated as unknown, never as zero.
-      missing_metal_price: No %{name} price for some days, the first on %{date}. No hawl can be checked on those days.
-      stale_metal_price: The latest %{name} price is from %{date}.
+      title:
+        one: 1 gap in your data
+        other: "%{count} gaps in your data"
+      hint: Gaps are never guessed or counted as zero. A hawl can't run through them.
+      history_starts_later: "%{name} already had a balance when its history starts on %{date}, so earlier days are unknown."
+      missing_exchange_rate: "%{name}: no exchange rate from %{date}, so those days are unknown."
+      missing_exchange_rate_none: "%{name}: no exchange rate, so its days are unknown."
+      missing_metal_price: "%{name} prices start on %{date}. Earlier days can't be checked against nisab."
+      missing_metal_price_none: "No %{name} price yet. Nisab can't be checked until one arrives."
+      stale_metal_price: "The latest %{name} price is from %{date}."
+      stale_metal_price_none: "The %{name} price is out of date."
+      history_starts_later_none: "%{name} has no balance history."
+    months:
+      title: Zakat by month
+      subtitle: An estimate of the Zakat due if a hawl completed at the end of each month. Zero when your wealth was below nisab.
+      table: Show the numbers
+      month: Month
+      wealth: Zakatable wealth
+      nisab: Nisab
+      zakat: Estimated Zakat
+      unknown: Unknown
     completed:
       title: Zakat due
       none: No hawl has completed yet.
