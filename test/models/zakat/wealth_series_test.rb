@@ -43,6 +43,27 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     assert_equal @day, disclosure.date
   end
 
+  test "money already in an account when its history begins is disclosed, as its past is unknown" do
+    zakat_account("Checking", owner: @josh, balances: { @day => 1_000 })
+    zakat_account("Gold coins", owner: @josh, balances: { @day + 5 => 3_000 })
+
+    wealth = series(to: @day + 6)
+
+    assert_equal BigDecimal("1000"), wealth.net[@day + 4]
+    disclosure = wealth.disclosures.sole
+    assert_equal [ :history_starts_later, "Gold coins", @day + 5 ], [ disclosure.kind, disclosure.account_name, disclosure.date ]
+  end
+
+  test "an account opened empty later on is not missing history" do
+    zakat_account("Checking", owner: @josh, balances: { @day => 1_000 })
+    zakat_account("New savings", owner: @josh, balances: { @day + 5 => 0, @day + 6 => 400 })
+
+    wealth = series(to: @day + 6)
+
+    assert_empty wealth.disclosures
+    assert_equal BigDecimal("1400"), wealth.net[@day + 6]
+  end
+
   test "a transfer between the person's own accounts never changes their wealth while it is on its way" do
     checking = zakat_account("Checking", owner: @josh, balances: { @day => 2_000, @day + 10 => 1_500 })
     savings = zakat_account("Savings", owner: @josh, balances: { @day => 0, @day + 12 => 500 })

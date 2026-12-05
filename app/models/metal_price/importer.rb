@@ -3,6 +3,8 @@
 # Only the days before the earliest stored price and after the latest one are
 # asked for, so the daily run and each evaluation fetch at most a few days.
 # The days between two stored prices are market holidays, not gaps to fill.
+# Nothing older than the provider keeps is asked for; those days stay
+# without a price and are disclosed.
 # A provider failure is logged for support and imports nothing; the Zakat
 # evaluation then discloses the missing price rather than guessing it.
 class MetalPrice::Importer
@@ -10,9 +12,9 @@ class MetalPrice::Importer
 
   def initialize(metal:, start_date:, end_date:, provider: MetalPrice.provider)
     @metal = metal.to_s
-    @start_date = [ start_date.to_date, end_date.to_date ].min
     @end_date = end_date.to_date
     @provider = provider
+    @start_date = [ [ start_date.to_date, earliest_available ].compact.max, @end_date ].min
   end
 
   # The number of prices stored.
@@ -23,6 +25,12 @@ class MetalPrice::Importer
   end
 
   private
+    def earliest_available
+      return unless @provider.respond_to?(:max_history_days)
+
+      Date.current - @provider.max_history_days + 1
+    end
+
     def ranges_to_fetch
       stored = MetalPrice.for_metal(metal).where(currency: "USD")
       earliest = stored.minimum(:date)

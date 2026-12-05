@@ -40,7 +40,7 @@ en:
       title: Missing data
       history_starts_later: "%{name} has no balance history before %{date}. Earlier days are not counted."
       missing_exchange_rate: No exchange rate for %{name} on %{date}. Those days are treated as unknown, never as zero.
-      missing_metal_price: No %{name} price before %{date}. No hawl can be checked before then.
+      missing_metal_price: No %{name} price for some days, the first on %{date}. No hawl can be checked on those days.
       stale_metal_price: The latest %{name} price is from %{date}.
     completed:
       title: Zakat due

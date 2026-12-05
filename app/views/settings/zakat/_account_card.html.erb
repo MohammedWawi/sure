@@ -18,7 +18,7 @@
     </div>
   </div>
 
-  <div class="flex items-center justify-between gap-2">
+  <div class="flex flex-wrap items-center justify-between gap-2">
     <% if entry.counted && !entry.liability? %>
       <%= form_with model: ZakatAccountChoice.new, url: settings_zakat_account_path(account), method: :patch, class: "flex items-center gap-2",
             data: { controller: "auto-submit-form" } do |form| %>

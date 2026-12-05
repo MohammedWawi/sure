@@ -94,8 +94,10 @@ class Zakat::WealthSeries
           position += 1 while position + 1 < rows.size && rows[position + 1].first <= date
           positions[entry.account.id] = position
 
+          # Before its first balance an account counts as empty. That is only
+          # a gap when it opens with money already in it.
           if position.negative?
-            disclose(:history_starts_later, entry, rows.first&.first) if rows.any?
+            disclose(:history_starts_later, entry, rows.first.first) if rows.any? && !rows.first[1].zero?
             next
           end
 

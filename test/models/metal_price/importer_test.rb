@@ -26,6 +26,16 @@ class MetalPrice::ImporterTest < ActiveSupport::TestCase
     import("silver", Date.new(2026, 1, 1), Date.new(2026, 1, 25))
   end
 
+  test "asks no further back than the provider keeps history" do
+    travel_to Date.new(2026, 12, 5) do
+      @provider.stubs(:max_history_days).returns(30)
+      @provider.expects(:fetch_metal_prices).with(metal: "gold", start_date: Date.new(2026, 11, 6), end_date: Date.new(2026, 12, 5))
+        .returns(provider_success_response([]))
+
+      import("gold", Date.new(2011, 1, 6), Date.new(2026, 12, 5))
+    end
+  end
+
   test "a provider failure stores nothing and is logged for support" do
     @provider.expects(:fetch_metal_prices).returns(provider_error_response(Provider::Error.new("rate limited")))
 

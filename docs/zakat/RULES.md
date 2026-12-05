@@ -65,7 +65,7 @@ Results are on a separate page, `/zakat`, and in a Zakat section of Reports.
 | BR19 | Debts are deducted as the member chooses. | The Deducted and Not deducted columns |
 | BR20 | Transfers between the member's own accounts don't change their wealth. | `Zakat::WealthSeries#in_transit_adjustments` covers the days a transfer is on its way |
 | BR21 | When a hawl completes, Zakat is 2.5% of net zakatable wealth (2.577% for a solar year). | `Zakat::RATES`, `ZakatSetting#rate`, `ZakatSetting#zakat_base` |
-| BR22 | Missing history is disclosed, never counted as zero. | A day without a rate or a price is unknown and stops a running hawl (`missing_data`); `history_starts_later`, `missing_exchange_rate`, `missing_metal_price` and `stale_metal_price` disclosures are shown on the results page |
+| BR22 | Missing history is disclosed, never counted as zero. | A day without a rate or a price is unknown and stops a running hawl (`missing_data`); `history_starts_later` (an account that opens with money already in it), `missing_exchange_rate`, `missing_metal_price` and `stale_metal_price` disclosures are shown on the results page |
 
 ## Prices
 
@@ -73,6 +73,8 @@ Gold and silver prices come from Yahoo Finance (`GC=F`, `SI=F`, US dollars
 per troy ounce), stored per gram in `metal_prices` and shared by every family
 like exchange rates. Nobody types a price in. When the provider fails, the
 failure is recorded with `DebugLogEntry` and the missing days are disclosed.
+No price older than the provider keeps (ten years for Yahoo Finance) is asked
+for; days before that have no price and are disclosed.
 
 ## Demo data
 
