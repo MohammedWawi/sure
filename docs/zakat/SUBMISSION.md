@@ -46,8 +46,8 @@ bin/rails zakat:demo
 Sign in with the printed email and the demo password, then open **Zakat** in the sidebar. The demo
 family has cash in two currencies, a brokerage account, a 401(k), a home with its mortgage and a
 credit card, with an anniversary 45 days away. It writes no shared exchange rates or prices: the
-Euro account converts at the EUR/USD rates already stored, so with no rate provider and no stored
-rates the page warns that the rate is missing.
+Euro account converts only at EUR/USD rates Sure has already stored (it imports none, even with a
+rate provider set up), so without them the page warns that the rate is missing.
 
 ## Test it
 

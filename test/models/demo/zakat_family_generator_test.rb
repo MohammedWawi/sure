@@ -1,6 +1,10 @@
 require "test_helper"
 
 class Demo::ZakatFamilyGeneratorTest < ActiveSupport::TestCase
+  include ProviderTestHelper
+
+  OTHER_DATE = Date.new(2024, 12, 1)
+
   setup do
     Security.stubs(:provider).returns(nil)
     ExchangeRate.stubs(:provider).returns(nil)
@@ -46,14 +50,25 @@ class Demo::ZakatFamilyGeneratorTest < ActiveSupport::TestCase
     assert_includes result.warnings.map(&:kind), :missing_exchange_rate
   end
 
-  test "another family's EUR amount converts as before" do
-    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: Date.new(2024, 11, 30), rate: 1.20)
-    valuation = -> { Money.new(100, "EUR").exchange_to("USD", date: Date.new(2024, 12, 1)) }
-    assert_equal Money.new(120, "USD"), valuation.call
+  test "with a rate provider set up, a demo run leaves another family's EUR wealth and the stored rates alone" do
+    other = family_with_euros
+    use_rate_provider_quoting(1.10)
 
     generate
 
-    assert_equal Money.new(120, "USD"), valuation.call
+    assert_equal Money.new(120, "USD"), wealth_on(other, OTHER_DATE)
+    assert_equal @rate_history_before, rate_history
+  end
+
+  test "with a rate provider set up, a failed demo run leaves another family's EUR wealth and the stored rates alone" do
+    other = family_with_euros
+    use_rate_provider_quoting(1.10)
+    Balance::Materializer.any_instance.stubs(:materialize_balances).raises(RuntimeError, "materializer down")
+
+    assert_raises(RuntimeError) { generate }
+
+    assert_equal Money.new(120, "USD"), wealth_on(other, OTHER_DATE)
+    assert_equal @rate_history_before, rate_history
   end
 
   test "existing securities and their price histories are left as they were" do
@@ -109,6 +124,41 @@ class Demo::ZakatFamilyGeneratorTest < ActiveSupport::TestCase
   end
 
   private
+    # A USD family holding €100 on OTHER_DATE, with a stored rate of 1.20 from
+    # the day before, so its wealth that day is $120.
+    def family_with_euros
+      family = families(:empty)
+      family.create_zakat_profile!(anniversary_date: OTHER_DATE)
+      account = family.accounts.create!(name: "Euro savings", accountable: Depository.new, balance: 100, currency: "EUR")
+      account.balances.create!(date: OTHER_DATE, balance: 100, cash_balance: 100, start_cash_balance: 100, currency: "EUR")
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: OTHER_DATE - 1, rate: 1.20)
+      assert_equal Money.new(120, "USD"), wealth_on(family, OTHER_DATE)
+      @rate_history_before = rate_history
+      family
+    end
+
+    # A provider that would answer every EUR/USD question with `rate`, on the
+    # date asked for, so any rate the demo fetched would show up in the table.
+    def use_rate_provider_quoting(rate)
+      provider = mock("exchange rate provider")
+      provider.stubs(:fetch_exchange_rate).returns(provider_success_response(
+        Provider::ExchangeRateConcept::Rate.new(date: OTHER_DATE, from: "EUR", to: "USD", rate: rate)
+      ))
+      provider.stubs(:fetch_exchange_rates).returns(provider_success_response(
+        [ Provider::ExchangeRateConcept::Rate.new(date: OTHER_DATE, from: "EUR", to: "USD", rate: rate) ]
+      ))
+      ExchangeRate.stubs(:provider).returns(provider)
+      ExchangeRate.stubs(:fallback_provider?).returns(false)
+    end
+
+    def wealth_on(family, date)
+      Zakat::WealthSeries.new(family, from: date, to: date).on(date).net
+    end
+
+    def rate_history
+      ExchangeRate.where(from_currency: "EUR", to_currency: "USD").order(:date).pluck(:date, :rate)
+    end
+
     def generate
       Demo::ZakatFamilyGenerator.new(email: @email, today: @today).generate!
     end

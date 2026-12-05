@@ -5,10 +5,9 @@
 #
 # Exchange rates and security prices are shared by every family, so the demo
 # writes neither. Its two funds are demo-only offline securities, unique to
-# the family, with their own prices. The Euro account converts at the EUR/USD
-# rates already stored; with a rate provider set up, those are imported first
-# as an account sync would. Without any, the page warns that the rate is
-# missing.
+# the family, with their own prices. The Euro account converts only at the
+# EUR/USD rates Sure has already stored; importing rates is left to account
+# syncs. Without a stored rate, the page warns that the rate is missing.
 #
 # The whole run is one transaction: if any step fails nothing is kept, so the
 # same email can be used again.
@@ -31,8 +30,6 @@ class Demo::ZakatFamilyGenerator
   end
 
   def generate!
-    import_exchange_rates
-
     ActiveRecord::Base.transaction(requires_new: true) do
       @family = create_family_and_user!
       create_securities!
@@ -173,14 +170,6 @@ class Demo::ZakatFamilyGenerator
         @stock_fund.prices.create!(date: month, price: 200 + (index * 1.5), currency: "USD")
         @bond_fund.prices.create!(date: month, price: 72 + (index * 0.2), currency: "USD")
       end
-    end
-
-    # Real rates from the configured provider, the same rows an account sync
-    # stores. Best effort: the demo is still built without them.
-    def import_exchange_rates
-      ExchangeRate.import_provider_rates(from: "EUR", to: "USD", start_date: start_date, end_date: today)
-    rescue StandardError => e
-      Rails.logger.warn("Zakat demo: EUR/USD rates not imported: #{e.message}")
     end
 
     def create_zakat_inputs!
