@@ -14,16 +14,32 @@ The feature gives an **estimate** from the records in Sure. It is not a fatwa.
   school follows, on the same settings card. The card names the school or standard behind each
   choice, and every explanation starts by stating the three choices in use:
 
-  | Choice | Options (default first) | Basis |
-  | --- | --- | --- |
-  | Year | **Lunar**, 354 days, Zakat at **2.5%**; or **Solar** (Gregorian), the same date each year, at about **2.577%** | R1, R1b |
-  | Hawl method | **Majority**: net wealth must stay at or above each day's nisab; or **Ḥanafī**: only the first and last day are checked | Mālikī, Shāfiʿī and Ḥanbalī schools; Ḥanafī school (R1c) |
-  | Nisab | **Gold**, 85 g; or **Silver**, 595 g, each × that metal's price per gram for the day | AAOIFI Sharīʿah Standard No. 35 (R1a) |
+| Choice | Options (default first) | Basis |
+| --- | --- | --- |
+| Year | **Lunar**, 354 days, Zakat at **2.5%**; or **Solar** (Gregorian), the same date each year, at about **2.577%** | R1, R1b |
+| Hawl method | **Majority**: net wealth must stay at or above each day's nisab; or **Ḥanafī**: only the first and last day are checked | Mālikī, Shāfiʿī and Ḥanbalī schools; Ḥanafī school (R1c) |
+| Nisab | **Gold**, 85 g; or **Silver**, 595 g, each × that metal's price per gram for the day | AAOIFI Sharīʿah Standard No. 35 (R1a) |
 
-  The defaults are not one whole madhhab: the hawl rule is the majority (jumhūr) view of three
-  schools, and the nisab weights follow AAOIFI. The settings card says exactly this rather than
-  naming a single school. The choices live together in `Zakat::Rules::OPTIONS`, and the
-  calculator refuses any value not listed there.
+The defaults are not one whole madhhab: the hawl rule is the majority (jumhūr) view of three
+schools, and the nisab weights follow AAOIFI. The settings card says exactly this rather than
+naming a single school. The choices live together in `Zakat::Rules::OPTIONS`, and the
+calculator refuses any value not listed there.
+
+- **One page.** The Zakat page (`/zakat`, a preview feature) shows the amount due or projected, a
+  table of every amount counted with its rule, the numbered steps behind the figure, a month-by-month
+  chart, and the forms for the anniversary, jewellery and debt rules, metal prices and each
+  account's treatment. Each member sees the accounts they may see, edits the treatments of the
+  accounts they control, and family admins edit the family settings. This document is served
+  inside the app from that page.
+- **Prices fetched when needed.** A missing gold or silver price is fetched from Sure's exchange
+  rate provider and saved, when that provider quotes metals; otherwise the page names the price
+  and it can be entered by hand.
+- **Live, not stored.** Every figure is worked out from the family's balances when the page opens.
+  Adding, editing, deleting or importing an entry, even a backdated one, changes the result after
+  the next sync. `test/system/zakat_flow_test.rb` proves it in a browser.
+- **A demo family.** `bin/rails zakat:demo` builds a family with cash in two currencies, a
+  brokerage account, a 401(k), a home, a mortgage and a credit card, with two years of history,
+  gold and silver prices and an anniversary 45 days away.
 
 ## Contents
 
@@ -263,11 +279,23 @@ property and unclassified Other assets are flagged for the user to confirm.
   does it.
 - Amounts in other currencies are converted to the family currency using the exchange rate of
   **the day being checked**, not today's rate.
-- The price per gram of the chosen metal comes from the user, by date (later, possibly a price
-  provider). It is the only outside data used. Without a price above zero, the estimate is withheld
-  rather than guessed.
+- The price per gram of the chosen metal is the only outside data used. When the day the estimate
+  needs has no price, Sure uses a gold (XAU) or silver (XAG) rate it already stores for that day or
+  the few days before, else asks its exchange rate provider, divides the troy ounce by 31.1034768
+  into grams, and saves it under the quote's own date, so it is asked once. A quote dated after the
+  day is never used, so a later price cannot set an earlier day's nisab. A user can also enter a price by date. Without a price above zero (no provider
+  that quotes metals, or no answer), the estimate is withheld rather than guessed, and the page
+  names the missing price.
+- Each member sees an estimate over **the accounts they may see** in Sure. An account that is not
+  shared with them is left out of their figure and their list. How an account counts can be changed
+  by its owner and by members with full control of it; the family's anniversary, jewellery rule and
+  debt rule by family admins.
 - Zakat results are **not stored**. They are worked out from the records each time the page is
   opened, so they always follow added, edited, deleted and imported entries, including old ones.
+  The result is cached only until a sync finishes or a Zakat input (profile, account treatment,
+  metal price or payment) changes.
+- The Zakat year runs from one anniversary of the family's date to the next. Wealth is read for
+  every day of that year up to the date being checked.
 
 ## Edge cases and how they are handled
 
@@ -287,6 +315,18 @@ Each case below has a test in `test/models/zakat/`.
 | A price entered before the period starts | Used until a newer price is entered. |
 | A day with no balance or price row | The last known value carries forward, as on Sure's balance sheet. |
 | Amounts in another currency | Refused by the calculator; they must be converted at the date being checked first. |
+| No exchange rate on or before a date for an account in another currency | That account is left out of that day and the page shows a warning naming it. The rate is never guessed. |
+| A debt in another currency with no exchange rate, under the **None** debt rule | Nothing is subtracted and no warning is shown, because the debt needs no conversion. |
+| The price provider answers with a quote dated after the day asked for | The quote is not used. The day stays unpriced and the page offers a retry. |
+| An account is disabled, a draft or being deleted | It is left out. Only active accounts are read. |
+| A bank account is overdrawn | The negative balance lowers net wealth, like a debt. |
+| An investment account holds cash and shares | The cash counts in full (R2); the holdings count at the account's percentage (R5). |
+| A loan has no fixed rate, term or interest rate in Sure | Its monthly payment is unknown, so under the twelve-month rule the full balance is subtracted and a warning is shown (R10). |
+| The anniversary itself | The Zakat year is complete and the amount is due. From the next day the page shows the next year, as a projection. |
+| Wealth first reaches nisab after the anniversary, or a Majority hawl breaks during the year | Nothing is due on that anniversary. The page shows when the current hawl started and warns that it started after the anniversary. |
+| The first metal price is dated after the Zakat year began | The estimate is withheld from the year's first day, because nisab cannot be checked for the days before it. |
+| Zakat paid for the year | Shown as paid and remaining against what is due. It is never subtracted from wealth (R12). |
+| An Other asset or rental property has no chosen treatment | It counts as the table above says, and the page lists it for the user to confirm. |
 | A hawl ends on the assessment date | Zakat is due on that date, and a new hawl starts the same day. Later hawls end on anniversaries of the first start, so dates do not drift. |
 | A solar hawl starts on 29 February 2024 | It completes on 28 February in 2025, 2026 and 2027, and on 29 February 2028. |
 | Looking back at a date inside a hawl that later broke | The hawl in force on that date is returned, with the day it broke. |
@@ -295,7 +335,7 @@ Each case below has a test in `test/models/zakat/`.
 
 ## Not supported
 
-These cases are listed on the Zakat page as well.
+The Zakat page links to this document, so these limits are one click from the estimate.
 
 - Agricultural produce (*ʿushr*), livestock, and buried treasure or mining (*rikāz*).
 - Zakat al-fitr.
@@ -313,7 +353,8 @@ These cases are listed on the Zakat page as well.
 - **A madhhab preset.** One choice that sets the year, hawl method and nisab metal together for a
   school, while still allowing each to be changed.
 - **The Shāfiʿī view on debts** (R10) as a further choice.
-- **Automatic gold and silver prices** from a price provider instead of manual entry.
+- **A dedicated metals price source**, so prices are fetched when the exchange rate provider in
+  use does not quote gold and silver (the keyless default does not).
 - **Per-person Zakat** inside one family, for members who pay separately.
 
 ## Sources

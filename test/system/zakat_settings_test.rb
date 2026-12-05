@@ -48,10 +48,14 @@ class ZakatSettingsTest < ApplicationSystemTestCase
       find("label[for='user_zakat_enabled']", match: :first).click
     end
 
+    # Each choice saves the form and reloads the page. The basis text is drawn
+    # by the server from the saved choice, so seeing it means that reload has
+    # finished; choosing the next option before then could be lost or undone
+    # by the reload.
     def choose_zakat_option(option, value)
       find("#user_zakat_#{option}").select(I18n.t("settings.preferences.show.zakat.options.#{option}.#{value}"))
-      wait_until { @user.reload.zakat_options[option] == value }
-      assert_equal value, @user.zakat_options[option]
-      assert_selector "#user_zakat_#{option}"
+      assert_text I18n.t("zakat.basis.#{option}.#{value}")
+      assert_equal value.to_s, find("#user_zakat_#{option}").value
+      assert_equal value, @user.reload.zakat_options[option]
     end
 end

@@ -1,5 +1,6 @@
-# The price per gram of gold or silver on one date, entered by the user or
-# (later) fetched from a provider. Each day's nisab is read from these (R1a).
+# The price per gram of gold or silver on one date, entered by the user
+# ("manual") or fetched by Zakat::MetalPriceFetcher ("provider"). Each day's
+# nisab is read from these (R1a).
 class ZakatMetalPrice < ApplicationRecord
   include Monetizable
 

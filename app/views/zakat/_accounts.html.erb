@@ -1,0 +1,45 @@
+<%# locals: (assessment:, editable_account_ids:, hidden_accounts_count: 0) %>
+<section id="zakat-accounts" class="space-y-3">
+  <div>
+    <h2 class="text-lg font-medium text-primary"><%= t(".title") %></h2>
+    <p class="text-sm text-secondary"><%= t(".description") %></p>
+    <% if hidden_accounts_count.positive? %>
+      <p class="text-sm text-secondary"><%= t(".hidden", count: hidden_accounts_count) %></p>
+    <% end %>
+  </div>
+
+  <% if assessment.accounts.any? %>
+    <%= render DS::Table.new(rows: assessment.accounts, label: t(".table_label")) do |table| %>
+      <% table.with_column(t(".account")) do |account| %>
+        <div class="flex items-center gap-2">
+          <span><%= account.account_name %></span>
+          <% if account.needs_review %>
+            <%= render DS::Pill.new(label: t(".needs_review"), tone: :amber) %>
+          <% end %>
+        </div>
+      <% end %>
+      <% table.with_column(t(".treatment")) do |account| %>
+        <% if editable_account_ids.include?(account.account_id) %>
+          <%= styled_form_with url: zakat_account_setting_path(account.account_id), method: :patch, scope: :zakat_account_setting,
+                id: "zakat_account_setting_#{account.account_id}", class: "flex items-end gap-2",
+                data: { controller: "auto-submit-form" } do |form| %>
+            <%= form.select :treatment, zakat_treatment_options(account),
+                  { selected: zakat_selected_treatment(account) },
+                  { "aria-label": t(".treatment_aria", account: account.account_name), data: { auto_submit_form_target: "auto" } } %>
+            <% if zakat_percent_editable?(account) %>
+              <%= form.number_field :zakatable_percent, value: account.chosen_percent&.to_i, min: 0, max: 100, step: 1,
+                    label: t(".percent_label"), placeholder: "100", data: { auto_submit_form_target: "auto" } %>
+            <% end %>
+          <% end %>
+        <% else %>
+          <span class="text-secondary"><%= zakat_treatment_text(account) %></span>
+        <% end %>
+      <% end %>
+      <% table.with_column(t(".counted"), align: :right) do |account| %>
+        <span class="inline-flex items-center gap-2 whitespace-nowrap"><%= zakat_counted_share(account) %> <%= zakat_rule_pill(account.rule_key) %></span>
+      <% end %>
+    <% end %>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t(".none") %></p>
+  <% end %>
+</section>
