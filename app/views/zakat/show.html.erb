@@ -1,0 +1,25 @@
+<% content_for :page_header do %>
+  <header class="flex flex-wrap justify-between items-center gap-4 mb-6">
+    <div class="space-y-1">
+      <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
+      <p class="text-sm lg:text-base text-secondary"><%= t(".subtitle") %></p>
+    </div>
+    <div class="flex items-center gap-2">
+      <%= render DS::Link.new(text: t(".settings"), href: settings_zakat_path, variant: :outline, icon: "settings-2") %>
+      <%= render DS::Button.new(text: t(".recalculate"), href: zakat_evaluation_path, method: :post, variant: :secondary, icon: "refresh-cw") %>
+    </div>
+  </header>
+<% end %>
+
+<% if @evaluation.nil? %>
+  <%= render DS::EmptyState.new(icon: "hourglass", title: t(".calculating_title"), description: t(".calculating_description")) %>
+<% else %>
+  <div class="space-y-6">
+    <%= render "zakat/summary", evaluation: @evaluation %>
+    <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>
+    <%= render "zakat/completed", evaluation: @evaluation %>
+    <%= render "zakat/hawls", evaluation: @evaluation %>
+    <%= render "zakat/accounts", evaluation: @evaluation %>
+    <%= render "zakat/basis", evaluation: @evaluation %>
+  </div>
+<% end %>

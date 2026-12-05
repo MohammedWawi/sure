@@ -3,7 +3,7 @@ class Provider::Registry
 
   Error = Class.new(StandardError)
 
-  CONCEPTS = %i[exchange_rates securities llm property_valuations]
+  CONCEPTS = %i[exchange_rates securities llm property_valuations metal_prices]
 
   validates :concept, inclusion: { in: CONCEPTS }
 
@@ -223,6 +223,8 @@ class Provider::Registry
         %i[openai anthropic]
       when :property_valuations
         %i[rentcast realie chimnie terrascoutx]
+      when :metal_prices
+        %i[yahoo_finance]
       else
         %i[plaid_us plaid_eu github openai anthropic]
       end

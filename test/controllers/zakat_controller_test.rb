@@ -1,0 +1,73 @@
+require "test_helper"
+
+class ZakatControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
+  setup do
+    sign_in @user = users(:family_admin)
+  end
+
+  test "sends someone without Zakat to its settings" do
+    get zakat_path
+
+    assert_redirected_to settings_zakat_path
+  end
+
+  test "calculates the first result in the background" do
+    @user.create_zakat_setting!(enabled: true)
+    clear_enqueued_jobs
+
+    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) { get zakat_path }
+
+    assert_response :success
+  end
+
+  test "shows the stored result: the due Zakat, every hawl, the accounts, missing data and the settings used" do
+    @user.create_zakat_setting!(enabled: true)
+    evaluation = zakat_evaluation_for(@user)
+
+    get zakat_path
+
+    assert_response :success
+    assert_select "#zakat-summary-title", text: I18n.t("zakat.summary.status.hawl_running.title")
+    assert_select "#zakat-completed-title"
+    assert_select "#zakat-hawls-title"
+    assert_select "td", text: /#{I18n.t("zakat.hawls.reasons.below_nisab")}/
+    assert_select "td", text: "Checking Account"
+    assert_match "No exchange rate for Checking Account", response.body
+    assert_select "#zakat-basis-title"
+    assert_equal 3, evaluation.hawls.count
+  end
+
+  test "recalculates on request" do
+    @user.create_zakat_setting!(enabled: true)
+
+    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) { post zakat_evaluation_path }
+
+    assert_redirected_to zakat_path
+  end
+
+  test "the main navigation always links to Zakat, without loading the member's setting" do
+    get root_path
+
+    assert_select "a[href=?]", zakat_path
+  end
+
+  private
+    def zakat_evaluation_for(user)
+      start = Date.new(2025, 1, 1)
+      evaluation = user.create_zakat_evaluation!(
+        status: "hawl_running", as_of: start + 500, currency: "USD", wealth: 5_000, nisab: 850, price_per_gram: 10,
+        settings: user.zakat_setting.snapshot.stringify_keys, evaluated_at: Time.current,
+        lines: [ { "account_id" => accounts(:depository).id, "name" => "Checking Account", "liability" => false, "balance" => "5000",
+                   "currency" => "USD", "owners" => 1, "percent" => "100", "counted" => true, "amount" => "5000" } ],
+        disclosures: [ { "kind" => "missing_exchange_rate", "account_id" => accounts(:depository).id, "account_name" => "Checking Account", "date" => start.to_s } ]
+      )
+      hawl = { start_wealth: 1_000, start_nisab: 850, minimum_wealth: 900, minimum_on: start + 10, latest_wealth: 1_000, rate: 0.025, base: 1_000, zakat_amount: 25 }
+      evaluation.hawls.create!(hawl.merge(position: 0, status: "broken", started_on: start, ends_on: start + 354, stopped_on: start + 20,
+                                          stop_reason: "below_nisab", stop_wealth: 500, stop_nisab: 850))
+      evaluation.hawls.create!(hawl.merge(position: 1, status: "completed", started_on: start + 30, ends_on: start + 384, base: 2_000, zakat_amount: 50))
+      evaluation.hawls.create!(hawl.merge(position: 2, status: "running", started_on: start + 384, ends_on: start + 738, zakat_amount: 125))
+      evaluation
+    end
+end

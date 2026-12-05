@@ -266,6 +266,22 @@ class MarketDataImporterTest < ActiveSupport::TestCase
     assert_equal 1, Security::Price.where(security: security, date: snapshot_start_date).count
   end
 
+  test "imports the latest gold and silver prices for the nisab metals people chose" do
+    users(:josh).create_zakat_setting!(enabled: true, nisab_metal: "gold")
+    users(:ann).create_zakat_setting!(enabled: true, nisab_metal: "gold")
+    users(:family_admin).create_zakat_setting!(enabled: false, nisab_metal: "silver")
+    end_date = Date.current.in_time_zone("America/New_York").to_date
+    MetalPrice.expects(:import_range).with(metal: "gold", start_date: snapshot_start_date, end_date: end_date).once
+
+    MarketDataImporter.new(mode: :snapshot).import_metal_prices
+  end
+
+  test "imports no metal price while nobody has Zakat on" do
+    MetalPrice.expects(:import_range).never
+
+    MarketDataImporter.new(mode: :snapshot).import_metal_prices
+  end
+
   private
     def snapshot_start_date
       MarketDataImporter::SNAPSHOT_DAYS.days.ago.to_date

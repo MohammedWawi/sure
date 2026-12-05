@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_005000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1785,6 +1785,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_005000) do
     t.index ["chat_id"], name: "index_messages_on_chat_id"
   end
 
+  create_table "metal_prices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "currency", default: "USD", null: false
+    t.date "date", null: false
+    t.string "metal", null: false
+    t.decimal "price_per_gram", precision: 19, scale: 8, null: false
+    t.string "source"
+    t.datetime "updated_at", null: false
+    t.index ["metal", "currency", "date"], name: "index_metal_prices_on_metal_and_currency_and_date", unique: true
+    t.check_constraint "metal::text = ANY (ARRAY['gold'::character varying::text, 'silver'::character varying::text])", name: "chk_metal_prices_metal"
+    t.check_constraint "price_per_gram > 0::numeric", name: "chk_metal_prices_positive"
+  end
+
   create_table "mobile_devices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "app_version"
     t.datetime "created_at", null: false
@@ -3232,6 +3245,80 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_005000) do
     t.index ["status"], name: "index_wise_items_on_status"
   end
 
+  create_table "zakat_account_choices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "account_id", null: false
+    t.boolean "counted", null: false
+    t.datetime "created_at", null: false
+    t.decimal "percent", precision: 5, scale: 2, default: "100.0", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.index ["account_id"], name: "index_zakat_account_choices_on_account_id"
+    t.index ["user_id", "account_id"], name: "index_zakat_account_choices_on_user_id_and_account_id", unique: true
+    t.index ["user_id"], name: "index_zakat_account_choices_on_user_id"
+    t.check_constraint "percent >= 0::numeric AND percent <= 100::numeric", name: "chk_zakat_account_choices_percent"
+  end
+
+  create_table "zakat_evaluations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.date "as_of", null: false
+    t.datetime "created_at", null: false
+    t.string "currency", null: false
+    t.jsonb "disclosures", default: [], null: false
+    t.datetime "evaluated_at", null: false
+    t.jsonb "lines", default: [], null: false
+    t.decimal "nisab", precision: 19, scale: 4
+    t.decimal "price_per_gram", precision: 19, scale: 8
+    t.jsonb "settings", default: {}, null: false
+    t.string "status", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.decimal "wealth", precision: 19, scale: 4
+    t.index ["user_id"], name: "index_zakat_evaluations_on_user_id", unique: true
+  end
+
+  create_table "zakat_hawls", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.decimal "base", precision: 19, scale: 4, null: false
+    t.datetime "created_at", null: false
+    t.date "ends_on", null: false
+    t.decimal "latest_wealth", precision: 19, scale: 4, null: false
+    t.date "minimum_on", null: false
+    t.decimal "minimum_wealth", precision: 19, scale: 4, null: false
+    t.integer "position", null: false
+    t.decimal "rate", precision: 7, scale: 5, null: false
+    t.decimal "start_nisab", precision: 19, scale: 4, null: false
+    t.decimal "start_wealth", precision: 19, scale: 4, null: false
+    t.date "started_on", null: false
+    t.string "status", null: false
+    t.string "stop_reason"
+    t.decimal "stop_nisab", precision: 19, scale: 4
+    t.decimal "stop_wealth", precision: 19, scale: 4
+    t.date "stopped_on"
+    t.datetime "updated_at", null: false
+    t.decimal "zakat_amount", precision: 19, scale: 4, null: false
+    t.uuid "zakat_evaluation_id", null: false
+    t.index ["zakat_evaluation_id", "position"], name: "index_zakat_hawls_on_zakat_evaluation_id_and_position", unique: true
+    t.index ["zakat_evaluation_id"], name: "index_zakat_hawls_on_zakat_evaluation_id"
+    t.check_constraint "status::text = ANY (ARRAY['running'::character varying::text, 'completed'::character varying::text, 'broken'::character varying::text])", name: "chk_zakat_hawls_status"
+  end
+
+  create_table "zakat_settings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "currency"
+    t.boolean "enabled", default: false, null: false
+    t.string "hawl_method", default: "continuous", null: false
+    t.string "nisab_metal", default: "gold", null: false
+    t.string "ownership_basis", default: "finance_members", null: false
+    t.datetime "updated_at", null: false
+    t.uuid "user_id", null: false
+    t.string "year_type", default: "lunar", null: false
+    t.string "zakat_base", default: "end_value", null: false
+    t.index ["user_id"], name: "index_zakat_settings_on_user_id", unique: true
+    t.check_constraint "hawl_method::text = ANY (ARRAY['continuous'::character varying::text, 'start_end'::character varying::text])", name: "chk_zakat_settings_hawl_method"
+    t.check_constraint "nisab_metal::text = ANY (ARRAY['gold'::character varying::text, 'silver'::character varying::text])", name: "chk_zakat_settings_nisab_metal"
+    t.check_constraint "ownership_basis::text = ANY (ARRAY['finance_members'::character varying::text, 'all_members'::character varying::text])", name: "chk_zakat_settings_ownership_basis"
+    t.check_constraint "year_type::text = ANY (ARRAY['lunar'::character varying::text, 'solar'::character varying::text])", name: "chk_zakat_settings_year_type"
+    t.check_constraint "zakat_base::text = ANY (ARRAY['end_value'::character varying::text, 'minimum'::character varying::text])", name: "chk_zakat_settings_zakat_base"
+  end
+
   add_foreign_key "account_providers", "accounts", on_delete: :cascade
   add_foreign_key "account_shares", "accounts"
   add_foreign_key "account_shares", "users"
@@ -3453,4 +3540,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_005000) do
   add_foreign_key "weekly_cleanup_runs", "users", on_delete: :cascade
   add_foreign_key "wise_accounts", "wise_items", on_delete: :cascade
   add_foreign_key "wise_items", "families"
+  add_foreign_key "zakat_account_choices", "accounts", on_delete: :cascade
+  add_foreign_key "zakat_account_choices", "users", on_delete: :cascade
+  add_foreign_key "zakat_evaluations", "users", on_delete: :cascade
+  add_foreign_key "zakat_hawls", "zakat_evaluations", on_delete: :cascade
+  add_foreign_key "zakat_settings", "users", on_delete: :cascade
 end

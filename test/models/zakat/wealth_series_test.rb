@@ -1,0 +1,79 @@
+require "test_helper"
+
+class Zakat::WealthSeriesTest < ActiveSupport::TestCase
+  include ZakatTestHelper
+
+  setup do
+    @josh = users(:josh)
+    @day = Date.new(2026, 1, 1)
+  end
+
+  test "adds up counted accounts and takes away deducted debts, carrying balances forward" do
+    zakat_account("Checking", owner: @josh, balances: { @day => 1_000, @day + 5 => 1_500 })
+    zakat_account("Card", owner: @josh, balances: { @day => 200 }, type: CreditCard)
+
+    net = series(to: @day + 6).net
+
+    assert_equal BigDecimal("800"), net[@day]
+    assert_equal BigDecimal("800"), net[@day + 4]
+    assert_equal BigDecimal("1300"), net[@day + 6]
+  end
+
+  test "converts each day at that day's rate into the person's currency" do
+    zakat_account("Euro savings", owner: @josh, balances: { @day => 100 }, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @day, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @day + 2, rate: 1.2)
+
+    net = series(to: @day + 3).net
+
+    assert_equal BigDecimal("110"), net[@day + 1]
+    assert_equal BigDecimal("120"), net[@day + 3]
+  end
+
+  test "a day without a rate is unknown and disclosed, never counted as zero" do
+    zakat_account("Euro savings", owner: @josh, balances: { @day => 100 }, currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @day + 2, rate: 1.2)
+
+    wealth = series(to: @day + 3)
+
+    assert_nil wealth.net[@day]
+    assert_equal BigDecimal("120"), wealth.net[@day + 2]
+    disclosure = wealth.disclosures.sole
+    assert_equal :missing_exchange_rate, disclosure.kind
+    assert_equal @day, disclosure.date
+  end
+
+  test "a transfer between the person's own accounts never changes their wealth while it is on its way" do
+    checking = zakat_account("Checking", owner: @josh, balances: { @day => 2_000, @day + 10 => 1_500 })
+    savings = zakat_account("Savings", owner: @josh, balances: { @day => 0, @day + 12 => 500 })
+    transfer_between(checking, savings, 500, sent_on: @day + 10, arrived_on: @day + 12)
+
+    net = series(to: @day + 13).net
+
+    assert_equal [ BigDecimal("2000") ], (@day..(@day + 13)).map { |date| net[date] }.uniq
+  end
+
+  test "lists every account with its part on the last day, counted or not" do
+    zakat_account("Checking", owner: @josh, balances: { @day => 1_000 })
+    zakat_account("Car", owner: @josh, balances: { @day => 9_000 }, type: Vehicle)
+
+    lines = series(to: @day).lines.index_by(&:name)
+
+    assert_equal BigDecimal("1000"), lines["Checking"].amount
+    assert_not lines["Car"].counted
+    assert_nil lines["Car"].amount
+    assert_equal BigDecimal("9000"), lines["Car"].balance
+  end
+
+  private
+    def series(to:)
+      board = Zakat::AccountBoard.new(@josh, setting: @josh.zakat_setting!)
+      Zakat::WealthSeries.new(board: board, currency: "USD", to: to)
+    end
+
+    def transfer_between(from, to, amount, sent_on:, arrived_on:)
+      outflow = from.entries.create!(date: sent_on, amount: amount, currency: from.currency, name: "To savings", entryable: Transaction.new)
+      inflow = to.entries.create!(date: arrived_on, amount: -amount, currency: to.currency, name: "From checking", entryable: Transaction.new)
+      Transfer.create!(outflow_transaction: outflow.entryable, inflow_transaction: inflow.entryable, status: "confirmed")
+    end
+end

@@ -134,6 +134,9 @@ class Demo::Generator
       puts "👛 Linking public on-chain wallets..."
       link_onchain_demo_wallets!(family)
 
+      puts "🌙 Simulating Zakat..."
+      simulate_zakat!(family)
+
       puts "🔑 Creating monitoring API key..."
       create_monitoring_api_key!(family)
 
@@ -223,6 +226,45 @@ class Demo::Generator
       end
 
       family
+    end
+
+    # Both demo members pay Zakat on their own accounts. The partner co-owns
+    # the joint checking account and a card, so each counts half of them; the
+    # home and cars stay out, part of the 401(k) counts, the jewelry counts and
+    # the student loan is deducted. The partner uses the silver nisab and a
+    # solar year to show the other settings.
+    #
+    # Gold and silver prices come from the metal price provider. Exchange rates
+    # are left to account syncs: that table is shared by every family, so the
+    # demo never writes it.
+    def simulate_zakat!(family)
+      admin = family.users.find_by(role: "admin")
+      return unless admin
+
+      partner = family.users.find_by(role: "member")
+      if partner
+        [ @ally_checking, @amex_gold ].compact.each do |account|
+          next if account.account_shares.exists?(user: partner)
+
+          account.share_with!(partner, permission: "full_control", include_in_finances: true)
+        end
+      end
+
+      { @vanguard_401k => 60, @jewelry => 100, @student_loan => 100 }.each do |account, percent|
+        next unless account
+
+        admin.zakat_account_choices.find_or_initialize_by(account: account).update!(counted: true, percent: percent)
+      end
+
+      payers = { admin => {}, partner => { nisab_metal: "silver", year_type: "solar" } }.select { |user, _| user }
+      payers.each { |user, settings| user.zakat_setting!.update!(enabled: true, **settings) }
+
+      history_start = family.entries.minimum(:date) || 1.year.ago.to_date
+      payers.keys.map { |user| user.zakat_setting.nisab_metal }.uniq.each do |metal|
+        MetalPrice.import_range(metal: metal, start_date: history_start, end_date: Date.current)
+      end
+
+      payers.each_key { |user| Zakat::Evaluator.new(user).evaluate! }
     end
 
     def create_monitoring_api_key!(family)

@@ -1,0 +1,9 @@
+<%# locals: (evaluation:) %>
+<section aria-labelledby="zakat-disclosures-title" class="space-y-2">
+  <h2 id="zakat-disclosures-title" class="text-base font-medium text-primary"><%= t(".title") %></h2>
+  <% evaluation.disclosures.each do |disclosure| %>
+    <% name = disclosure["account_id"].present? ? disclosure["account_name"] : t("zakat.metals.#{disclosure["account_name"]}") %>
+    <% date = disclosure["date"].present? ? format_date(Date.parse(disclosure["date"])) : "" %>
+    <%= render DS::Alert.new(variant: :warning, message: t(".#{disclosure["kind"]}", name: name, date: date)) %>
+  <% end %>
+</section>

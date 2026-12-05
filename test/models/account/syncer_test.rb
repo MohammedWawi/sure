@@ -9,6 +9,13 @@ class Account::SyncerTest < ActiveSupport::TestCase
     Account::Syncer.new(account).perform_post_sync
   end
 
+  test "recalculates Zakat for the family's members after an account sync" do
+    account = accounts(:depository)
+    account.family.expects(:evaluate_zakat_later).once
+
+    Account::Syncer.new(account).perform_post_sync
+  end
+
   test "a cost basis method changed while the sync ran starts another sync once it completes" do
     account = accounts(:investment)
     sync = account.syncs.create!

@@ -240,6 +240,19 @@ en:
       holdings: Holdings
       sell_trades: Sell Trades
       and_more: "+%{count} more"
+    zakat:
+      title: Zakat
+      description: Zakat that fell due in this period, and where your current hawl stands.
+      due_in_period: Due in this period
+      none_due: No hawl completed in this period.
+      current: Current hawl
+      no_hawl: No hawl is running. Your zakatable wealth is below nisab or some data is missing.
+      running: Started %{started}, completes %{ends}. Zakat if it completes today, %{amount}.
+      due_on: Due on
+      base: Zakatable wealth
+      zakat: Zakat
+      total: Total
+      see_details: See full Zakat details
     investment_flows:
       title: Investment Flows
       description: Track money flowing into and out of your investment accounts through contributions and withdrawals.

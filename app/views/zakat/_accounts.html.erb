@@ -1,0 +1,26 @@
+<%# locals: (evaluation:) %>
+<section aria-labelledby="zakat-accounts-title" class="space-y-2">
+  <div class="flex items-center justify-between gap-2">
+    <h2 id="zakat-accounts-title" class="text-base font-medium text-primary"><%= t(".title", date: format_date(evaluation.as_of)) %></h2>
+    <%= render DS::Link.new(text: t(".change"), href: settings_zakat_path(anchor: "zakat-accounts")) %>
+  </div>
+  <%= render DS::Table.new(rows: evaluation.lines, label: t(".title", date: format_date(evaluation.as_of))) do |table| %>
+    <% table.with_column(t(".account")) { |line| line["name"] } %>
+    <% table.with_column(t(".balance"), numeric: true, class: "privacy-sensitive") do |line| %>
+      <%= line["balance"].present? ? format_money(Money.new(line["balance"].to_d, line["currency"])) : t(".no_balance") %>
+    <% end %>
+    <% table.with_column(t(".part"), numeric: true) do |line| %>
+      <%= line["owners"].to_i > 1 ? t(".shared_part", owners: line["owners"]) : t(".whole") %>
+    <% end %>
+    <% table.with_column(t(".treatment")) do |line| %>
+      <% if line["counted"] %>
+        <%= line["liability"] ? t(".deducted") : t(".counted", percent: line["percent"].to_d.to_i) %>
+      <% else %>
+        <span class="text-secondary"><%= line["liability"] ? t(".not_deducted") : t(".not_counted") %></span>
+      <% end %>
+    <% end %>
+    <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive") do |line| %>
+      <%= line["amount"].present? ? format_money(Money.new(line["amount"].to_d, evaluation.currency)) : "–" %>
+    <% end %>
+  <% end %>
+</section>

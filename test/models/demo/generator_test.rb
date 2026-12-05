@@ -276,6 +276,36 @@ class Demo::GeneratorTest < ActiveSupport::TestCase
       "the extra payment must bring the student loan's payoff forward"
   end
 
+  test "default demo simulates Zakat for both members, with a shared account and their own settings" do
+    User.find_by!(email: "user@example.com").update!(email: "existing-user@example.com")
+    generator = Demo::Generator.new(seed: 42)
+    %i[create_realistic_categories! create_realistic_transactions! generate_budget_auto_fill!
+       create_sample_rules! generate_goals! link_onchain_demo_wallets! create_monitoring_api_key!].each do |step|
+      generator.stubs(step)
+    end
+    MetalPrice.expects(:import_range).with(has_entries(metal: "gold", end_date: Date.current))
+    MetalPrice.expects(:import_range).with(has_entries(metal: "silver", end_date: Date.current))
+    ExchangeRate.expects(:import_provider_rates).never
+
+    generator.generate_default_data!(skip_clear: true)
+
+    family = User.find_by!(email: "user@example.com").family
+    admin = family.users.find_by!(role: "admin")
+    partner = family.users.find_by!(role: "member")
+    assert admin.zakat_enabled?
+    assert partner.zakat_enabled?
+    assert_equal %w[silver solar], [ partner.zakat_setting.nisab_metal, partner.zakat_setting.year_type ]
+
+    joint = family.accounts.find_by!(name: "Ally Online Checking")
+    assert joint.account_shares.find_by!(user: partner).include_in_finances
+    assert_equal 2, Zakat::AccountBoard.new(partner, setting: partner.zakat_setting).entries.find { |entry| entry.account == joint }.owners
+
+    choices = admin.zakat_account_choices.includes(:account).to_h { |choice| [ choice.account.name, choice.percent.to_i ] }
+    assert_equal({ "Vanguard 401(k)" => 60, "Jewelry Collection" => 100, "Student Loan" => 100 }, choices)
+    assert_not_nil admin.reload.zakat_evaluation
+    assert_not_nil partner.reload.zakat_evaluation
+  end
+
   private
     # Keep the actual loan terms, opening valuations and payment generation in
     # the public orchestration. Unrelated history and provider syncs are omitted

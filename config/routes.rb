@@ -413,9 +413,16 @@ Rails.application.routes.draw do
     end
   end
 
+  resource :zakat, only: :show, controller: "zakat"
+  namespace :zakat do
+    resource :evaluation, only: :create
+  end
+
   namespace :settings do
     resource :profile, only: [ :show, :destroy ]
     resource :preferences, only: %i[show update]
+    resource :zakat, only: %i[show update], controller: "zakat"
+    resources :zakat_accounts, only: :update
     resource :budget_shares, only: :update
     resource :appearance, only: %i[show update]
     resource :debug, only: :show

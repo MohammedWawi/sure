@@ -18,6 +18,8 @@ being changed. These guides hold the detailed conventions and procedures.
 | Add a preview survey or usage event | [Feedback surveys](feedback-surveys.md) |
 | Gate or release a preview feature | [Preview-feature gating](gating-a-preview-feature.md) |
 | Change goals, pledges or reconciliation | [Goals](goals.md) |
+| Change Zakat rules, settings or results | [Zakat business rules](../zakat/RULES.md) |
+| Use or update the Claude Code skills and plugins | [Claude Code skills](claude-skills.md) |
 
 ## External wealth integration
 

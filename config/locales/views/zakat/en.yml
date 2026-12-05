@@ -1,0 +1,98 @@
+---
+en:
+  zakat:
+    metals:
+      gold: gold
+      silver: silver
+    show:
+      title: Zakat
+      subtitle: Your hawl, your nisab and the Zakat due, worked out from your account history.
+      settings: Zakat settings
+      recalculate: Recalculate
+      calculating_title: Working out your Zakat
+      calculating_description: This takes a moment the first time. Refresh the page shortly.
+      turn_on: Turn on Zakat to see your results.
+    summary:
+      status:
+        hawl_running:
+          title: Zakat due when the current hawl completes
+          description:
+            one: Hawl started %{started} and completes %{ends}, in 1 day, if your wealth stays at or above nisab.
+            other: Hawl started %{started} and completes %{ends}, in %{count} days, if your wealth stays at or above nisab.
+        below_nisab:
+          title: No hawl running
+          description: Your zakatable wealth is below nisab. A hawl starts on the day it reaches nisab.
+        missing_data:
+          title: Some data is missing
+          description: Your wealth or the nisab is unknown on the latest day. See what is missing below.
+        no_accounts:
+          title: Nothing counted yet
+          description: No account counts for Zakat. Choose your accounts in Zakat settings.
+      days_left:
+        one: 1 day left
+        other: "%{count} days left"
+      wealth: Net zakatable wealth
+      nisab: Nisab (%{metal})
+      price_per_gram: Price per gram
+      unknown: Unknown
+      evaluated: As of %{date}, worked out %{time}.
+    disclosures:
+      title: Missing data
+      history_starts_later: "%{name} has no balance history before %{date}. Earlier days are not counted."
+      missing_exchange_rate: No exchange rate for %{name} on %{date}. Those days are treated as unknown, never as zero.
+      missing_metal_price: No %{name} price before %{date}. No hawl can be checked before then.
+      stale_metal_price: The latest %{name} price is from %{date}.
+    completed:
+      title: Zakat due
+      none: No hawl has completed yet.
+      due_on: Due on
+      started_on: Hawl started
+      base: Zakatable wealth
+      rate: Rate
+      zakat: Zakat
+    hawls:
+      title: Hawl history
+      subtitle: Every hawl, when it started, and why it completed or broke.
+      none: No hawl yet.
+      status: Status
+      started: Started
+      start_check: Wealth vs nisab at start
+      ended: Ended
+      why: Outcome
+      lowest: Lowest wealth
+      versus: "%{wealth} vs %{nisab}"
+      lowest_on: "%{amount} on %{date}"
+      statuses:
+        running: Running
+        completed: Completed
+        broken: Broken
+      reasons:
+        below_nisab: Wealth fell below nisab
+        wealth_gone: Wealth ran out
+        below_nisab_at_end: Below nisab when the hawl ended
+        missing_data: Data missing
+        completed: Zakat due
+        running:
+          one: 1 day to go
+          other: "%{count} days to go"
+    accounts:
+      title: Your accounts on %{date}
+      change: Change accounts
+      account: Account
+      balance: Balance
+      part: Your part
+      treatment: Treatment
+      amount: Counted
+      no_balance: No balance
+      whole: All
+      shared_part: 1/%{owners}
+      counted: Counted at %{percent}%
+      deducted: Deducted
+      not_counted: Not counted
+      not_deducted: Not deducted
+    basis:
+      title: Worked out with
+      disclaimer: A guide for your own records, not a religious ruling. Check with a scholar if you are unsure.
+    evaluations:
+      create:
+        queued: Recalculating your Zakat.

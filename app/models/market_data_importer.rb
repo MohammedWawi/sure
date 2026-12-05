@@ -13,6 +13,7 @@ class MarketDataImporter
   def import_all
     import_security_prices
     import_exchange_rates
+    import_metal_prices
   end
 
   # Syncs historical security prices (and details)
@@ -61,6 +62,18 @@ class MarketDataImporter
         end_date: end_date,
         clear_cache: clear_cache
       )
+    end
+  end
+
+  # Keeps the gold and silver prices of members' Zakat nisab current. Each
+  # evaluation imports older history itself (Zakat::MarketData), so the
+  # daily run only adds the latest days.
+  def import_metal_prices
+    metals = ZakatSetting.where(enabled: true).distinct.pluck(:nisab_metal)
+    return if metals.empty?
+
+    metals.each do |metal|
+      MetalPrice.import_range(metal: metal, start_date: default_start_date, end_date: end_date)
     end
   end
 
