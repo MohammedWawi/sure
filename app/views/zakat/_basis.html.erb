@@ -1,11 +1,12 @@
 <%# locals: (evaluation:) %>
 <section class="bg-container rounded-xl shadow-border-xs p-4 space-y-2" aria-labelledby="zakat-basis-title">
   <h2 id="zakat-basis-title" class="text-sm font-medium text-primary"><%= t(".title") %></h2>
-  <%= render DS::DetailRow.new(label: t("settings.zakat.show.nisab_metal.label"), value: t("settings.zakat.show.nisab_metal.#{evaluation.setting(:nisab_metal)}")) %>
-  <%= render DS::DetailRow.new(label: t("settings.zakat.show.year_type.label"), value: t("settings.zakat.show.year_type.#{evaluation.setting(:year_type)}")) %>
-  <%= render DS::DetailRow.new(label: t("settings.zakat.show.hawl_method.label"), value: t("settings.zakat.show.hawl_method.#{evaluation.setting(:hawl_method)}")) %>
-  <%= render DS::DetailRow.new(label: t("settings.zakat.show.zakat_base.label"), value: t("settings.zakat.show.zakat_base.#{evaluation.setting(:zakat_base)}")) %>
-  <%= render DS::DetailRow.new(label: t("settings.zakat.show.ownership_basis.label"), value: t("settings.zakat.show.ownership_basis.#{evaluation.setting(:ownership_basis)}")) %>
-  <%= render DS::DetailRow.new(label: t("settings.zakat.show.currency.label"), value: evaluation.currency) %>
+  <dl class="space-y-2">
+    <% %i[nisab_metal year_type hawl_method zakat_base ownership_basis].each do |key| %>
+      <%= render DS::DetailRow.new(label: t("settings.zakat.show.#{key}.label"), value: t("settings.zakat.show.#{key}.#{evaluation.setting(key)}")) %>
+    <% end %>
+    <%= render DS::DetailRow.new(label: t("settings.zakat.show.currency.label"), value: evaluation.currency) %>
+  </dl>
+  <%= render DS::Link.new(text: t("settings.zakat.show.rules"), href: rules_settings_zakat_path, variant: :ghost, icon: "book-open") %>
   <p class="text-xs text-subdued pt-2"><%= t(".disclaimer") %></p>
 </section>

@@ -1,0 +1,19 @@
+<%# locals: (evaluation:) %>
+<dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+  <div class="space-y-1">
+    <dt class="text-secondary"><%= t(".label") %></dt>
+    <dd class="font-medium text-primary">
+      <% if evaluation.hawl_start_on %>
+        <%= t(".manual_html", date: zakat_date(evaluation.hawl_start_on)) %>
+      <% else %>
+        <%= t(".automatic") %>
+      <% end %>
+    </dd>
+  </div>
+  <% if (first = evaluation.hawls.first) %>
+    <div class="space-y-1">
+      <dt class="text-secondary"><%= t(".first") %></dt>
+      <dd class="font-medium text-primary"><%= zakat_date(first.started_on) %></dd>
+    </div>
+  <% end %>
+</dl>

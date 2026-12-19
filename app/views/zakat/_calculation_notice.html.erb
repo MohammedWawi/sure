@@ -6,6 +6,3 @@
 <% elsif evaluation && state.in?(%i[pending outdated]) %>
   <%= render DS::Alert.new(message: t("zakat.#{state}"), variant: :warning) %>
 <% end %>
-<% if evaluation&.partial_history? %>
-  <%= render DS::Alert.new(message: t("zakat.partial_history"), variant: :info) %>
-<% end %>

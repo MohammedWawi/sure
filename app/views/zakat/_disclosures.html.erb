@@ -1,6 +1,9 @@
 <%# locals: (evaluation:) %>
-<section class="bg-container rounded-xl shadow-border-xs px-4 py-3" aria-label="<%= t(".title", count: evaluation.disclosures.size) %>">
-  <%= render DS::Disclosure.new(title: t(".title", count: evaluation.disclosures.size)) do %>
+<div class="space-y-2">
+  <% if evaluation.partial_history? %>
+    <%= render DS::Alert.new(message: t("zakat.partial_history"), variant: :info) %>
+  <% end %>
+  <%= render DS::Disclosure.new(title: t(".title", count: evaluation.disclosures.size), align: :left) do %>
     <p class="text-sm text-secondary"><%= t(".hint") %></p>
     <ul class="mt-2 space-y-1 list-disc pl-5 text-sm text-primary">
       <% evaluation.disclosures.each do |disclosure| %>
@@ -8,4 +11,4 @@
       <% end %>
     </ul>
   <% end %>
-</section>
+</div>

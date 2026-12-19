@@ -240,6 +240,8 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
       @josh.zakat_setting.update!(hawl_start_on: chosen)
       result = Zakat::Evaluator.new(@josh, as_of: friday + 2).evaluate!(import: true)
       assert_equal chosen || @start, result.running_hawl.started_on
+      assert_equal friday, result.reload.metal_price_on
+      travel_to(friday + 2) { refute result.outdated? }
       assert_equal 935, result.nisab
       assert_equal 25, result.running_hawl.zakat_amount
     end

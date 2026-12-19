@@ -42,6 +42,10 @@ class Zakat::NisabSeries
     end
   end
 
+  def metal_price_on
+    prices.keys.last if price_per_gram[to]
+  end
+
   def disclosures
     list = []
     first_price = prices.keys.first

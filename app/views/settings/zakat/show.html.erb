@@ -1,4 +1,7 @@
 <%= content_for :page_title, t(".page_title") %>
+<% content_for :page_actions do %>
+  <%= render DS::Link.new(text: t(".rules"), href: rules_settings_zakat_path, icon: "book-open", variant: :outline) %>
+<% end %>
 
 <%= settings_section title: t(".zakat_title"), subtitle: t(".zakat_subtitle") do %>
   <%= styled_form_with model: @setting, url: settings_zakat_path, method: :patch, class: "space-y-4", data: { controller: "auto-submit-form" } do |form| %>

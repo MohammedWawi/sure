@@ -39,6 +39,9 @@ prices for the nisab metals that members chose.
 
 ## Settings (Settings > Zakat, per member)
 
+The read-only **Calculation rules** page at `/settings/zakat/rules` explains
+the choices without enabling Zakat or requesting an evaluation.
+
 | Setting | Choices | Default |
 |---|---|---|
 | Nisab metal | gold 85 g, silver 595 g | gold |
@@ -120,6 +123,11 @@ quote date used. Otherwise the job keeps the last successful result and
 reports a failed calculation. Technical details stay in the logs.
 The provider supplies up to ten years of history. Earlier days without
 prices appear as gaps in the calculation.
+
+Each evaluation stores the source quote date (`metal_price_on`) alongside
+the rate in its input snapshot. This date is independent of member
+preferences. A later import cannot change the date shown for a saved
+estimate. Older evaluations omit the date until recalculated.
 
 ## Demo data
 

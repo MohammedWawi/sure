@@ -4,7 +4,7 @@
       <h1 class="text-xl lg:text-3xl font-medium text-primary"><%= t(".title") %></h1>
       <p class="text-sm lg:text-base text-secondary"><%= t(".subtitle") %></p>
     </div>
-    <div class="flex items-center gap-2">
+    <div class="flex flex-wrap items-center gap-2">
       <%= render DS::Link.new(text: t(".settings"), href: settings_zakat_path, variant: :outline, icon: "settings-2") %>
       <%= render DS::Button.new(text: t(".recalculate"), href: zakat_evaluation_path, method: :post, variant: :secondary, icon: "refresh-cw") %>
     </div>
@@ -18,7 +18,6 @@
     <% if @evaluation %>
       <%= render "zakat/summary", evaluation: @evaluation %>
       <%= render "zakat/months", evaluation: @evaluation if @evaluation.months.any? %>
-      <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>
       <%= render "zakat/completed", evaluation: @evaluation %>
       <%= render "zakat/hawls", evaluation: @evaluation %>
       <%= render "zakat/accounts", evaluation: @evaluation %>

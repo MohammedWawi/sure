@@ -4,6 +4,9 @@
 class Settings::ZakatController < ApplicationController
   layout "settings"
 
+  def rules
+  end
+
   def show
     @setting = Current.user.zakat_setting!
     @board = Zakat::AccountBoard.new(Current.user, setting: @setting)

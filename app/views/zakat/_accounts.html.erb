@@ -1,6 +1,6 @@
 <%# locals: (evaluation:) %>
 <section aria-labelledby="zakat-accounts-title" class="space-y-2">
-  <div class="flex items-center justify-between gap-2">
+  <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 id="zakat-accounts-title" class="text-base font-medium text-primary"><%= t(".title", date: format_date(evaluation.as_of)) %></h2>
     <%= render DS::Link.new(text: t(".change"), href: settings_zakat_path(anchor: "zakat-accounts")) %>
   </div>

@@ -1,0 +1,14 @@
+<%= content_for :page_title, t(".title") %>
+<% content_for :page_actions do %>
+  <%= render DS::Link.new(text: t("zakat.show.settings"), href: settings_zakat_path, icon: "arrow-left", variant: :outline) %>
+<% end %>
+
+<p class="text-sm text-secondary"><%= t(".intro") %></p>
+<% t(".topics").each_with_index do |(_key, topic), index| %>
+  <%= settings_section title: topic.fetch(:title), collapsible: true, open: index.zero? do %>
+    <% topic.fetch(:paragraphs).each do |paragraph| %>
+      <p class="text-sm text-primary leading-relaxed"><%= paragraph %></p>
+    <% end %>
+  <% end %>
+<% end %>
+<p class="text-sm text-secondary"><%= t("zakat.basis.disclaimer") %></p>

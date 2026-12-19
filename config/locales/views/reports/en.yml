@@ -243,13 +243,11 @@ en:
     zakat:
       title: Zakat
       description: Estimates for completed hawls in this period and the status of your current hawl.
-      due_in_period: Estimated for this period
+      due_in_period: Estimates for hawls completed in this period
       none_due: No hawl completed in this period.
-      current: Current hawl
-      running: This hawl started on %{started} and could complete on %{ends}. The estimate on %{date} was %{amount}.
       due_on: Completed on
       base: Zakatable wealth
-      zakat: Zakat
+      zakat: Estimated Zakat
       total: Total
       see_details: See full Zakat details
     investment_flows:

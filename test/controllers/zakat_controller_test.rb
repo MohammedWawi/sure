@@ -40,6 +40,25 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat-months-title"
     assert_select "#zakat-basis-title"
     assert_equal 3, evaluation.hawls.count
+    assert_select "#zakat-quote time", count: 0
+  end
+
+  test "separates the chosen date, first eligible day, current hawl and saved quote" do
+    chosen = Date.new(2024, 12, 20)
+    @user.create_zakat_setting!(enabled: true, hawl_start_on: chosen)
+    evaluation = zakat_evaluation_for(@user)
+    quote = evaluation.as_of - 1
+    evaluation.update!(settings: evaluation.settings.merge("metal_price_on" => quote.iso8601))
+
+    get zakat_path
+
+    assert_select "section[aria-labelledby=zakat-summary-title]" do
+      [ chosen, evaluation.hawls.first.started_on, evaluation.running_hawl.started_on, evaluation.running_hawl.ends_on ].each do |day|
+        assert_select "time[datetime=?]", day.iso8601
+      end
+      assert_select "#zakat-quote time[datetime=?]", quote.iso8601
+      assert_select "#zakat-quote", text: /Gold.*85 g.*\$850.00.*\$10.00/m
+    end
   end
 
   test "explains the saved method and percentage while newer settings are pending" do
@@ -54,8 +73,10 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "Counted at 12.55%"
     assert_select "p", text: /stays positive.*at or above nisab on the last day/
     assert_select "p", text: /previous calculation/
-    assert_select "li", text: "Savings has no balance history."
-    assert_select "p", text: /Estimates use available balances/
+    assert_select "section[aria-labelledby=zakat-summary-title]" do
+      assert_select "details li", text: "Savings has no balance history."
+      assert_select "p", text: /Estimates use available balances/
+    end
   end
 
   test "flags account edits until the result has been refreshed" do
@@ -104,15 +125,19 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
   test "a failed refresh keeps the last estimate and the warning clears on success" do
     @user.create_zakat_setting!(enabled: true)
     result = zakat_evaluation_for(@user)
-    Zakat::Evaluator.any_instance.stubs(:evaluate!).raises(Timeout::Error, "private details")
+    result.update!(as_of: Date.yesterday)
+    Zakat::MarketData.any_instance.stubs(:import!).raises(Timeout::Error, "private details").then.returns(false)
     assert_raises(Timeout::Error) { ZakatEvaluationJob.perform_now(@user) }
     get zakat_path
     assert_select "p", text: /calculation failed.*previous calculation/i
     assert_select "#zakat-summary-title"
     assert_no_match(/private details|Refresh shortly/, response.body)
-    result.update!(as_of: Date.current, evaluated_at: Time.current)
-    get zakat_path
+    perform_enqueued_jobs(only: ZakatEvaluationJob) { post zakat_evaluation_path }
+    follow_redirect!
+    assert_response :success
+    assert_equal Date.current, result.reload.as_of
     assert_select "p", text: /calculation failed/i, count: 0
+    assert_select "p", text: /previous calculation/, count: 0
     assert_select "turbo-frame[data-polling-url-value]", count: 0
   end
 

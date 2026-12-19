@@ -1,0 +1,31 @@
+<%# locals: (evaluation:, heading: :h2) %>
+<% hawl = evaluation.running_hawl %>
+<div class="space-y-3">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <%= content_tag heading, t("zakat.summary.status.#{evaluation.status}.title"), id: "zakat-summary-title", class: "text-sm font-medium text-secondary" %>
+    <% if hawl %>
+      <%= render DS::Pill.new(label: t("zakat.summary.days_left", count: hawl.days_left), tone: :amber, size: :md, icon: "hourglass") %>
+    <% end %>
+  </div>
+  <% if hawl %>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="space-y-1 privacy-sensitive">
+        <p class="text-2xl lg:text-3xl font-medium text-primary tabular-nums"><%= format_money(hawl.zakat_amount_money) %></p>
+        <p class="text-sm text-secondary"><%= t(".#{evaluation.setting(:zakat_base)}", rate: zakat_rate(hawl.rate), base: format_money(hawl.base_money)) %></p>
+      </div>
+      <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+        <div class="space-y-1">
+          <dt class="text-secondary"><%= t(".started") %></dt>
+          <dd class="font-medium text-primary"><%= zakat_date(hawl.started_on) %></dd>
+        </div>
+        <div class="space-y-1">
+          <dt class="text-secondary"><%= t(".ends") %></dt>
+          <dd class="font-medium text-primary"><%= zakat_date(hawl.ends_on) %></dd>
+        </div>
+      </dl>
+    </div>
+    <p class="text-sm text-secondary"><%= t("zakat.summary.status.hawl_running.#{evaluation.setting(:hawl_method)}") %></p>
+  <% else %>
+    <p class="text-sm text-secondary"><%= t("zakat.summary.status.#{evaluation.status}.description") %></p>
+  <% end %>
+</div>

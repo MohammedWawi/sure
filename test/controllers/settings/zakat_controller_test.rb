@@ -14,6 +14,16 @@ class Settings::ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[name='zakat_setting[enabled]']"
     assert_select "select[name='zakat_setting[nisab_metal]']", count: 0
     assert_select "#zakat-accounts", count: 0
+    assert_select "a[href=?]", rules_settings_zakat_path
+  end
+
+  test "the rules explain both methods without enabling Zakat or starting a calculation" do
+    assert_no_enqueued_jobs(only: ZakatEvaluationJob) { get rules_settings_zakat_path }
+    assert_response :success
+    assert_select "main a[href=?]", settings_zakat_path
+    assert_select "main details summary", minimum: 4
+    assert_select "main", text: /85 g.*595 g.*2\.5%.*2\.577%/m
+    refute @user.reload.zakat_enabled?
   end
 
   test "once on, shows every calculation choice and the account boards, apart from the results" do
@@ -29,6 +39,7 @@ class Settings::ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakat-board-target=column][data-counted=true] ##{ActionView::RecordIdentifier.dom_id(accounts(:depository), :zakat)}"
     assert_select "[data-zakat-board-target=column][data-counted=false] ##{ActionView::RecordIdentifier.dom_id(accounts(:property), :zakat)}"
     assert_select "a[href=?]", zakat_path
+    assert_select "a[href=?]", rules_settings_zakat_path
   end
 
   test "saves the person's choices and recalculates" do

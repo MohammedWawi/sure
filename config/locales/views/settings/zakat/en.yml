@@ -2,8 +2,45 @@
 en:
   settings:
     zakat:
+      rules:
+        title: How Sure calculates Zakat
+        intro: Sure estimates Zakat separately for each family member. Your settings determine which balances count and how Sure checks them each day.
+        topics:
+          wealth:
+            title: Which balances count?
+            paragraphs:
+              - Sure adds your share of counted assets, applies the percentage you set for each one and subtracts the debts you choose to deduct.
+              - By default, cash, investments and crypto count in full. Credit cards and other liabilities are deducted. Property, vehicles, other assets and loans are left out.
+              - Shared accounts are split equally between the owner and the members you include under Shared accounts. Sure uses the latest exchange rate available on or before each day and accounts for confirmed transfers between counted accounts while the money is in transit.
+          nisab:
+            title: What is nisab?
+            paragraphs:
+              - Nisab is the threshold for starting a hawl. Sure uses the value of 85 g of gold or 595 g of silver in your calculation currency.
+              - Sure converts daily Yahoo Finance futures quotes to a price per gram. When markets are closed, it uses the last available close. A price change alone can move you above or below nisab.
+          start:
+            title: When does my hawl start?
+            paragraphs:
+              - A hawl is a year of eligibility. It begins on the first day your net zakatable wealth reaches nisab. Automatic mode checks your full account history.
+              - If you choose a date, Sure starts checking on that day. For example, if you choose 1 March and first reach nisab on 5 March, your hawl starts on 5 March. Switching back to automatic restores earlier periods.
+          continuity:
+            title: What if my wealth falls below nisab?
+            paragraphs:
+              - With daily checks, falling below nisab ends the hawl. A new one begins when your wealth reaches nisab again.
+              - With start and end checks, your wealth can dip below nisab in between if it stays positive. It must reach nisab again by the last day. With either method, a new hawl starts on the day the previous one completes.
+          estimate:
+            title: How much does Sure estimate?
+            paragraphs:
+              - Sure applies 2.5% for a lunar year of 354 days or 2.577% for a solar year of one calendar year. You choose whether to use wealth on the completion day or the lowest wealth during the hawl.
+              - The current estimate uses balances through the calculation date. It can change before the hawl ends. Monthly figures show what the estimate would have been if the hawl ended on the date shown.
+              - Sure does not track payments. Check your own payment records before using estimates for completed hawls.
+          gaps:
+            title: What if records are missing?
+            paragraphs:
+              - Each account counts from its first recorded balance. Sure flags incomplete history and continues with the balances it knows. Missing assets or debts can change the amount and the dates.
+              - If no balances are available, a required exchange rate is missing or nisab is unknown, Sure cannot verify that day. This interrupts a running hawl. Check the data gaps on your Zakat page for details.
       show:
         page_title: Zakat
+        rules: Calculation rules
         zakat_title: Zakat
         zakat_subtitle: Track your hawl and estimate Zakat from your accounts. Each family member has separate settings.
         enabled: Calculate Zakat for me
@@ -18,11 +55,11 @@ en:
         year_type:
           label: Year
           lunar: Lunar year (354 days, 2.5%)
-          solar: Solar year (365 days, 2.577%)
+          solar: Solar year (one calendar year, 2.577%)
         hawl_method:
           label: Hawl continuity
           continuous: Wealth must stay at or above nisab every day of the hawl
-          start_end: Only the start and the end of the hawl are checked
+          start_end: Check nisab at the start and end, with positive wealth throughout
         zakat_base:
           label: Zakat is due on
           end_value: Wealth on the day the hawl completes
@@ -39,15 +76,15 @@ en:
         liabilities_title: Debts
         liabilities_subtitle: Choose which debts are deducted from your zakatable wealth.
       hawl_start:
-        title: When did your current hawl begin?
+        title: When should Sure start checking nisab?
         subtitle: Choose where Sure starts checking your balances against nisab.
         automatic:
           label: Determine automatically
           description: Use my full account history and start on the first day my wealth reaches nisab.
         manual:
-          label: I know my start date
+          label: Choose a date
           description: Check from a date I choose. Earlier periods stay out of my estimates and reports.
-        date: Hawl start date
+        date: Start checking from
         hint: The hawl starts when available balances reach nisab on or after this date. Switch back to automatic to restore the full history.
         invalid: Enter a valid start date on or before today.
         save: Save hawl start

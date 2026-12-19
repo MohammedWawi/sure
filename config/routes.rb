@@ -421,7 +421,9 @@ Rails.application.routes.draw do
   namespace :settings do
     resource :profile, only: [ :show, :destroy ]
     resource :preferences, only: %i[show update]
-    resource :zakat, only: %i[show update], controller: "zakat"
+    resource :zakat, only: %i[show update], controller: "zakat" do
+      get :rules
+    end
     resources :zakat_accounts, only: :update
     resource :budget_shares, only: :update
     resource :appearance, only: %i[show update]

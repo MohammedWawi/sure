@@ -44,12 +44,17 @@ class ZakatEvaluation < ApplicationRecord
   end
 
   def outdated?
-    as_of < Date.current || settings != user.zakat_setting&.snapshot ||
+    # The saved quote is a calculation input, independent of member preferences.
+    as_of < Date.current || settings.except("metal_price_on") != user.zakat_setting&.snapshot ||
       user.zakat_account_choices.where("updated_at > ?", evaluated_at).exists?
   end
 
   def running_hawl
     hawls.find(&:running?)
+  end
+
+  def metal_price_on
+    Date.iso8601(setting(:metal_price_on)) if setting(:metal_price_on).present?
   end
 
   def partial_history?

@@ -1,9 +1,10 @@
 module ZakatHelper
-  def zakat_start_label(evaluation)
-    date = evaluation.hawl_start_on
-    return t("zakat.summary.start.automatic") unless date
+  def zakat_date(date)
+    tag.time(format_date(date), datetime: date.iso8601)
+  end
 
-    t("zakat.summary.start.manual", date: format_date(date))
+  def zakat_rate(rate)
+    number_to_percentage(rate * 100, precision: 3, strip_insignificant_zeros: true)
   end
 
   def zakat_money(amount, currency, unknown: t("zakat.summary.unknown"))

@@ -1,48 +1,34 @@
 <%# locals: (evaluation:) %>
-<% hawl = evaluation.running_hawl %>
 <section class="bg-container rounded-xl shadow-border-xs p-4 lg:p-6 space-y-4" aria-labelledby="zakat-summary-title">
-  <div class="flex flex-wrap items-start justify-between gap-4">
+  <%= render "zakat/current", evaluation: evaluation %>
+  <%= render "zakat/disclosures", evaluation: evaluation if evaluation.disclosures.any? %>
+
+  <dl class="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-lg bg-container-inset p-4">
     <div class="space-y-1">
-      <h2 id="zakat-summary-title" class="text-sm text-secondary"><%= t(".status.#{evaluation.status}.title") %></h2>
-      <% if hawl %>
-        <p class="text-2xl lg:text-3xl font-medium text-primary privacy-sensitive"><%= format_money(hawl.zakat_amount_money) %></p>
-        <p class="text-sm text-secondary">
-          <%= t(".status.hawl_running.#{evaluation.setting(:hawl_method)}", started: format_date(hawl.started_on), ends: format_date(hawl.ends_on)) %>
-        </p>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t(".status.#{evaluation.status}.description") %></p>
+      <dt class="text-sm text-secondary"><%= t(".wealth") %></dt>
+      <dd class="text-lg font-medium text-primary privacy-sensitive"><%= evaluation.wealth_money ? format_money(evaluation.wealth_money) : t(".unknown") %></dd>
+      <dd class="text-xs text-secondary"><%= t(".as_of_html", date: zakat_date(evaluation.as_of)) %></dd>
+    </div>
+    <div id="zakat-quote" class="space-y-1">
+      <dt class="text-sm text-secondary"><%= t(".nisab", metal: t("settings.zakat.show.nisab_metal.#{evaluation.setting(:nisab_metal)}")) %></dt>
+      <dd class="text-lg font-medium text-primary"><%= evaluation.nisab_money ? format_money(evaluation.nisab_money) : t(".unknown") %></dd>
+      <% if evaluation.price_per_gram_money %>
+        <dd class="text-xs text-secondary">
+          <%= t(".price_per_gram", price: format_money(evaluation.price_per_gram_money)) %>
+          <% if (date = evaluation.metal_price_on) %>
+            <span class="inline-block"><%= t(".quote_html", date: zakat_date(date)) %></span>
+          <% end %>
+        </dd>
       <% end %>
     </div>
-    <% if hawl %>
-      <%= render DS::Pill.new(label: t(".days_left", count: hawl.days_left), tone: :amber, size: :md, icon: "hourglass") %>
-    <% end %>
-  </div>
+  </dl>
 
-  <div class="flex flex-wrap items-center justify-between gap-2 border-t border-secondary pt-4">
-    <div class="space-y-1">
-      <p class="text-xs text-secondary"><%= t(".start.label") %></p>
-      <p class="text-sm font-medium text-primary"><%= zakat_start_label(evaluation) %></p>
-    </div>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <%= render "zakat/history_start", evaluation: evaluation %>
     <%= render DS::Link.new(text: t(".start.change"), href: settings_zakat_path(anchor: "zakat-hawl-start"), icon: "calendar", variant: :outline) %>
   </div>
   <% if (issue = evaluation.hawl_start_issue) %>
     <%= render DS::Alert.new(message: t(".start.#{issue}", date: format_date(evaluation.hawl_start_on)), variant: :warning) %>
   <% end %>
-
-  <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-    <div class="rounded-lg bg-container-inset p-3 space-y-1">
-      <dt class="text-xs text-secondary"><%= t(".wealth") %></dt>
-      <dd class="text-lg font-medium text-primary privacy-sensitive"><%= evaluation.wealth_money ? format_money(evaluation.wealth_money) : t(".unknown") %></dd>
-    </div>
-    <div class="rounded-lg bg-container-inset p-3 space-y-1">
-      <dt class="text-xs text-secondary"><%= t(".nisab", metal: t("zakat.metals.#{evaluation.setting(:nisab_metal)}")) %></dt>
-      <dd class="text-lg font-medium text-primary"><%= evaluation.nisab_money ? format_money(evaluation.nisab_money) : t(".unknown") %></dd>
-    </div>
-    <div class="rounded-lg bg-container-inset p-3 space-y-1">
-      <dt class="text-xs text-secondary"><%= t(".price_per_gram") %></dt>
-      <dd class="text-lg font-medium text-primary"><%= evaluation.price_per_gram_money ? format_money(evaluation.price_per_gram_money) : t(".unknown") %></dd>
-    </div>
-  </dl>
-
-  <p class="text-xs text-subdued"><%= t(".evaluated", date: format_date(evaluation.as_of), time: l(evaluation.evaluated_at, format: :short)) %></p>
+  <p class="text-xs text-secondary border-t border-secondary pt-3"><%= t(".evaluated", time: l(evaluation.evaluated_at, format: :short)) %></p>
 </section>

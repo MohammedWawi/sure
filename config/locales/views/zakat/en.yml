@@ -20,19 +20,26 @@ en:
       calculating_title: Working out your Zakat
       calculating_description: Your estimate will appear here automatically.
       turn_on: Turn on Zakat to see your results.
+    current:
+      started: Hawl started
+      ends: Expected completion
+      end_value: "%{rate} of %{base} at the calculation date"
+      minimum: "%{rate} of %{base}, the lowest wealth so far"
+    history_start:
+      label: History checked
+      automatic: Automatic · Full history
+      manual_html: From %{date}
+      first: First eligible day
     summary:
       start:
-        label: Hawl start
-        automatic: Automatic from your account history
-        manual: Checking from %{date}
         change: Change start
         missing_data: Sure could not verify your wealth or nisab on %{date}. Tracking starts when available balances first reach a known nisab.
         below_nisab: Your wealth was below nisab on %{date}. Tracking starts on the next day your wealth reaches nisab.
       status:
         hawl_running:
-          title: Estimated Zakat for the current hawl
-          continuous: This hawl started on %{started} and completes on %{ends} if your wealth stays at or above nisab every day.
-          start_end: This hawl started on %{started} and completes on %{ends} if your wealth stays positive and is at or above nisab on the last day.
+          title: Current hawl estimate
+          continuous: This hawl completes if your wealth stays at or above nisab every day.
+          start_end: This hawl completes if your wealth stays positive and is at or above nisab on the last day.
         below_nisab:
           title: No hawl running
           description: Your zakatable wealth is below nisab. A hawl starts on the day it reaches nisab.
@@ -46,10 +53,12 @@ en:
         one: 1 day left
         other: "%{count} days left"
       wealth: Net zakatable wealth
-      nisab: Nisab (%{metal})
-      price_per_gram: Price per gram
+      nisab: Nisab · %{metal}
+      price_per_gram: "%{price} per gram"
+      quote_html: "· Quote from %{date}"
       unknown: Unknown
-      evaluated: As of %{date}, worked out %{time}.
+      as_of_html: As of %{date}
+      evaluated: "Last calculated %{time}"
     disclosures:
       title:
         one: 1 gap in your data
@@ -74,13 +83,13 @@ en:
       nisab: Nisab
       zakat: Estimated Zakat
     completed:
-      title: Historical Zakat estimates
+      title: Estimates for completed hawls
       none: No hawl has completed in the selected history.
       due_on: Completed on
       started_on: Hawl started
       base: Zakatable wealth
       rate: Rate
-      zakat: Zakat
+      zakat: Estimated Zakat
     hawls:
       title: Hawl history
       subtitle: Every hawl, when it started, and why it completed or broke.
