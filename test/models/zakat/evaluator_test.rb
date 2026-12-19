@@ -228,14 +228,46 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert DebugLogEntry.exists?(source: "Zakat::MarketData", family: zakat_family, level: "warn")
   end
 
-  test "a failed metal request never replaces the previous calculation" do
+  test "changing hawl dates on a weekend reuses Friday's close without calling Yahoo" do
+    friday = Date.new(2025, 1, 3)
+    metal_prices("gold", friday => 11)
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    provider = Provider::YahooFinance.new
+    MetalPrice.stubs(:provider).returns(provider)
+    provider.expects(:fetch_metal_prices).never
+
+    [ friday, friday + 1, nil ].each do |chosen|
+      @josh.zakat_setting.update!(hawl_start_on: chosen)
+      result = Zakat::Evaluator.new(@josh, as_of: friday + 2).evaluate!(import: true)
+      assert_equal chosen || @start, result.running_hawl.started_on
+      assert_equal 935, result.nisab
+      assert_equal 25, result.running_hawl.zakat_amount
+    end
+  end
+
+  test "a rate limit on the current day uses the previous close and discloses its date" do
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    @josh.zakat_setting.update!(hawl_start_on: @start + 1)
+    provider = Provider::YahooFinance.new
+    MetalPrice.stubs(:provider).returns(provider)
+    error = Provider::YahooFinance::RateLimitError.new("rate limited")
+    provider.expects(:fetch_metal_prices).returns(Provider::Response.new(success?: false, data: nil, error: error))
+
+    result = Zakat::Evaluator.new(@josh, as_of: @start + 1).evaluate!(import: true)
+    assert_equal @start + 1, result.running_hawl.started_on
+    assert_equal 850, result.nisab
+    assert_equal "stale_metal_price", result.disclosures.sole["kind"]
+    assert_equal @start.iso8601, result.disclosures.sole["date"]
+  end
+
+  test "a failed metal request with a missing prior close keeps the previous calculation" do
     zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
     original = evaluate(@start)
     provider = Provider::YahooFinance.new
     MetalPrice.stubs(:provider).returns(provider)
     provider.expects(:fetch_metal_prices).returns(Provider::Response.new(success?: false, data: nil, error: Provider::Error.new("offline")))
 
-    assert_raises(Provider::Error) { Zakat::Evaluator.new(@josh, as_of: @start + 1).evaluate!(import: true) }
+    assert_raises(Provider::Error) { Zakat::Evaluator.new(@josh, as_of: @start + 2).evaluate!(import: true) }
     assert_equal @start, original.reload.as_of
   end
 

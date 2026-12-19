@@ -10,8 +10,12 @@ class Zakat::MarketData
     from = @wealth.first_date
     return unless from
 
+    used_previous_close = false
     MetalPrice.import_range(metal: @metal, start_date: from, end_date: @wealth.to) do |error|
-      raise error || Provider::Error.new("Metal price import failed")
+      unless previous_close_covers_history?(from)
+        raise error || Provider::Error.new("Metal price import failed")
+      end
+      used_previous_close = true
     end
     # The metal quote is always in USD, even if every account is local.
     (@wealth.currencies | [ "USD" ]).excluding(@wealth.currency).each do |currency|
@@ -23,5 +27,14 @@ class Zakat::MarketData
         metadata: { from: currency, to: @wealth.currency, start_date: from.to_s, end_date: @wealth.to.to_s }
       )
     end
+    used_previous_close
   end
+
+  private
+    # Only today's quote may be outstanding. Never bridge a failed
+    # historical import or carry an older close across missing sessions.
+    def previous_close_covers_history?(from)
+      prices = MetalPrice.for_metal(@metal).where(currency: "USD")
+      prices.exists?(date: @wealth.to.prev_weekday) && prices.exists?(date: ..from)
+    end
 end

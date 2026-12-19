@@ -42,7 +42,10 @@ class MetalPrice::Importer
 
       ranges = []
       ranges << (start_date..(earliest - 1)) if start_date < earliest
-      ranges << ((latest + 1)..end_date) if end_date > latest
+      # Daily futures bars have no weekend close. Once Friday is stored,
+      # changing a hawl date over the weekend needs no new quote.
+      last_session = end_date.on_weekend? ? end_date.prev_weekday : end_date
+      ranges << ((latest + 1)..last_session) if last_session > latest
       ranges
     end
 

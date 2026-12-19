@@ -21,7 +21,8 @@ class MetalPrice::ImporterTest < ActiveSupport::TestCase
     MetalPrice.create!(metal: "silver", date: Date.new(2026, 1, 20), price_per_gram: 1)
 
     @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 1, 9)).returns(provider_success_response([]))
-    @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2026, 1, 21), end_date: Date.new(2026, 1, 25)).returns(provider_success_response([]))
+    # The range ends on Sunday the 25th. Friday the 23rd is the last daily close.
+    @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2026, 1, 21), end_date: Date.new(2026, 1, 23)).returns(provider_success_response([]))
 
     import("silver", Date.new(2026, 1, 1), Date.new(2026, 1, 25))
   end

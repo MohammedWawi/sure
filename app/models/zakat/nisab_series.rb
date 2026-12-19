@@ -12,7 +12,8 @@ class Zakat::NisabSeries
 
   attr_reader :metal, :grams, :currency, :from, :to
 
-  def initialize(metal:, grams:, currency:, from:, to:)
+  def initialize(metal:, grams:, currency:, from:, to:, used_previous_close: false)
+    @used_previous_close = used_previous_close
     @metal = metal.to_s
     @grams = grams
     @currency = currency
@@ -57,7 +58,7 @@ class Zakat::NisabSeries
     end
 
     latest = prices.keys.last
-    if latest && (to - latest).to_i > STALE_AFTER_DAYS
+    if latest && (@used_previous_close || (to - latest).to_i > STALE_AFTER_DAYS)
       list << Disclosure.new(kind: :stale_metal_price, account_id: nil, account_name: metal, date: latest)
     end
     list

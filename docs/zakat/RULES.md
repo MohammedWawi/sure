@@ -113,7 +113,10 @@ bin/rails test test/controllers/reports_controller_test.rb -n /Zakat/
 Gold and silver prices come from Yahoo Finance futures (`GC=F`, `SI=F`).
 Sure divides the USD quote per troy ounce by 31.1034768 and stores prices
 per gram in `metal_prices`. Closed markets carry forward the last quote.
-If a metal request fails, the job keeps the last successful result and
+Weekend recalculations reuse Friday's close. If a quote request fails,
+Sure can still apply new settings when the stored series covers the start
+and includes the previous weekday's close. The data gaps list shows the
+quote date used. Otherwise the job keeps the last successful result and
 reports a failed calculation. Technical details stay in the logs.
 The provider supplies up to ten years of history. Earlier days without
 prices appear as gaps in the calculation.

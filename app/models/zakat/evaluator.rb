@@ -12,10 +12,10 @@ class Zakat::Evaluator
     currency = setting.calculation_currency
     board = Zakat::AccountBoard.new(@user, setting: setting)
     wealth = Zakat::WealthSeries.new(board: board, currency: currency, from: setting.hawl_start_on, to: @as_of)
-    Zakat::MarketData.new(wealth: wealth, metal: setting.nisab_metal).import! if import
+    used_previous_close = import && Zakat::MarketData.new(wealth: wealth, metal: setting.nisab_metal).import!
 
     nisab = Zakat::NisabSeries.new(metal: setting.nisab_metal, grams: setting.nisab_grams, currency: currency,
-                                   from: wealth.first_date || @as_of, to: @as_of)
+                                   from: wealth.first_date || @as_of, to: @as_of, used_previous_close: used_previous_close)
     calculation = Zakat::Calculation.new(setting: setting, wealth: wealth, nisab: nisab)
     ZakatEvaluation.replace_for!(@user, attributes: calculation.attributes.merge(evaluated_at: started_at), hawls: calculation.hawls)
   end
