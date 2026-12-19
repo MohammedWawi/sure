@@ -2491,6 +2491,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     @user.create_zakat_setting!(enabled: true)
     evaluation = @user.create_zakat_evaluation!(status: "hawl_running", as_of: Date.current, currency: "USD", wealth: 3_000, nisab: 850,
                                                 settings: @user.zakat_setting.snapshot, evaluated_at: Time.current)
+    evaluation.update!(disclosures: [ { kind: "history_starts_later", account_name: "Savings", date: Date.yesterday } ])
     hawl = { start_wealth: 2_000, start_nisab: 850, minimum_wealth: 2_000, minimum_on: 2.years.ago.to_date, latest_wealth: 3_000, rate: 0.025, base: 3_000, zakat_amount: 75 }
     evaluation.hawls.create!(hawl.merge(position: 0, status: "completed", started_on: Date.current.beginning_of_month - 354,
                                         ends_on: Date.current.beginning_of_month, base: 2_000, zakat_amount: 50))
@@ -2502,6 +2503,8 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-section-key=zakat]" do
       assert_select "td", text: "$50.00"
+      assert_select "p", text: /Estimates use available balances/
+      assert_select "p", text: /already paid/
       assert_select "a[href=?]", zakat_path
     end
   end
@@ -2516,6 +2519,23 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-section-key=zakat]" do
       assert_select "p", text: I18n.t("zakat.summary.status.missing_data.description")
       assert_select "p", text: /previous calculation/
+    end
+
+    Zakat::Evaluator.any_instance.stubs(:evaluate!).raises(Timeout::Error)
+    assert_raises(Timeout::Error) { ZakatEvaluationJob.perform_now(@user) }
+    get reports_path
+    assert_select "[data-section-key=zakat] p", text: /calculation failed.*previous calculation/i
+  end
+
+  test "shows a failed first calculation in reports without inventing an estimate" do
+    @user.create_zakat_setting!(enabled: true)
+    Zakat::Evaluator.any_instance.stubs(:evaluate!).raises(Timeout::Error)
+    assert_raises(Timeout::Error) { ZakatEvaluationJob.perform_now(@user) }
+    get reports_path
+    assert_select "[data-section-key=zakat]" do
+      assert_select "p", text: /calculation failed/i
+      assert_select "a[href=?]", zakat_path
+      assert_select "table", count: 0
     end
   end
 

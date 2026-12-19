@@ -31,7 +31,14 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Zakat improvements
 
-Monthly estimates now use the same calculation basis as the hawl history. Account percentages retain up to two decimal places, and Sure flags missing balances and exchange rates so members can tell when a total is unknown. The Zakat page and Reports also flag older results when the date or a member's choices change.
+| Issue | What changed |
+| --- | --- |
+| Account history could include periods a member had already paid for. | Sure still finds the hawl automatically by default. Members can choose when to start checking nisab and switch back to restore earlier periods. Completed amounts are labeled as estimates because Sure does not track payments. |
+| A single account with a shorter history could delay the entire hawl. | Both start modes use each balance from its first recorded date. Zakat and Reports flag incomplete history because missing assets or debts can change the estimate. |
+| A failed price request could leave members waiting for an update. | Sure keeps the last successful result, labels it as previous and offers a retry. The Zakat page checks for updates automatically for up to two minutes. |
+| Monthly estimates could disagree with hawl history. | Both now use the same calculation basis. Account percentages retain up to two decimal places. |
+
+Sure converts daily gold and silver futures quotes from Yahoo Finance to prices per gram. Days without a usable price, a required exchange rate or any recorded balances remain unknown.
 
 Sure calculates the result before opening a short database transaction to save it together with its hawl history. This keeps the two in sync and prevents an older job from overwriting a newer calculation. See the [Zakat rules and regression tests](docs/zakat/RULES.md).
 

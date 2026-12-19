@@ -5,12 +5,12 @@ en:
       show:
         page_title: Zakat
         zakat_title: Zakat
-        zakat_subtitle: Track your hawl and the Zakat due on your own accounts. Each member of the family is assessed on their own.
+        zakat_subtitle: Track your hawl and estimate Zakat from your accounts. Each family member has separate settings.
         enabled: Calculate Zakat for me
         enabled_hint: Sure follows your daily balances and works out when a hawl starts, breaks and completes.
         see_results: See my Zakat
         calculation_title: Calculation
-        calculation_subtitle: How your nisab, hawl and Zakat are worked out. Changes apply to your whole history.
+        calculation_subtitle: These choices apply from the start of the history you selected.
         nisab_metal:
           label: Nisab metal
           gold: Gold (85 g)
@@ -33,11 +33,24 @@ en:
           label: Shared accounts
           finance_members: Split equally between the owner and members who include the account in their finances
           all_members: Split equally between the owner and every member it is shared with
-        prices_note: Gold and silver prices come from the market data provider each day. You never type them in.
+        prices_note: Sure converts daily gold and silver futures quotes from Yahoo Finance to a price per gram. When markets are closed, Sure uses the last available close.
         assets_title: Assets
         assets_subtitle: Drag an account between the columns, or use its button. Set how much of a counted asset is zakatable.
         liabilities_title: Debts
         liabilities_subtitle: Choose which debts are deducted from your zakatable wealth.
+      hawl_start:
+        title: When did your current hawl begin?
+        subtitle: Choose where Sure starts checking your balances against nisab.
+        automatic:
+          label: Determine automatically
+          description: Use my full account history and start on the first day my wealth reaches nisab.
+        manual:
+          label: I know my start date
+          description: Check from a date I choose. Earlier periods stay out of my estimates and reports.
+        date: Hawl start date
+        hint: The hawl starts when available balances reach nisab on or after this date. Switch back to automatic to restore the full history.
+        invalid: Enter a valid start date on or before today.
+        save: Save hawl start
       board:
         asset:
           "true": Counted for Zakat

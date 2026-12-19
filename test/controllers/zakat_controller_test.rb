@@ -13,13 +13,12 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_zakat_path
   end
 
-  test "calculates the first result in the background" do
-    @user.create_zakat_setting!(enabled: true)
-    clear_enqueued_jobs
-
-    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) { get zakat_path }
+  test "the first result runs in the background without a second job on page load" do
+    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) { @user.create_zakat_setting!(enabled: true) }
+    assert_no_enqueued_jobs(only: ZakatEvaluationJob) { get zakat_path }
 
     assert_response :success
+    assert_select "turbo-frame[data-polling-url-value]"
   end
 
   test "shows the stored result: the due Zakat, every hawl, the accounts, missing data and the settings used" do
@@ -31,6 +30,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#zakat-summary-title", text: I18n.t("zakat.summary.status.hawl_running.title")
     assert_select "#zakat-completed-title"
+    assert_select "a[href=?]", settings_zakat_path(anchor: "zakat-hawl-start")
+    assert_select "p", text: /already paid/
     assert_select "#zakat-hawls-title"
     assert_select "td", text: /#{I18n.t("zakat.hawls.reasons.below_nisab")}/
     assert_select "td", text: "Checking Account"
@@ -54,6 +55,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "p", text: /stays positive.*at or above nisab on the last day/
     assert_select "p", text: /previous calculation/
     assert_select "li", text: "Savings has no balance history."
+    assert_select "p", text: /Estimates use available balances/
   end
 
   test "flags account edits until the result has been refreshed" do
@@ -76,6 +78,42 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) { post zakat_evaluation_path }
 
     assert_redirected_to zakat_path
+  end
+
+  test "a failed first calculation stops refreshing and retrying is explicit" do
+    @user.create_zakat_setting!(enabled: true)
+    Zakat::Evaluator.any_instance.stubs(:evaluate!).raises(Timeout::Error, "private details")
+    assert_raises(Timeout::Error) { ZakatEvaluationJob.perform_now(@user) }
+
+    assert_no_enqueued_jobs(only: ZakatEvaluationJob) { get zakat_path }
+    assert_select "p", text: /calculation failed/i
+    assert_select "[data-polling-url-value]", count: 0
+    assert_no_match(/private details|Working out your Zakat/, response.body)
+
+    post zakat_evaluation_path
+    follow_redirect!
+    assert_select "turbo-frame[data-polling-url-value]"
+    assert_no_enqueued_jobs(only: ZakatEvaluationJob) { get zakat_path, headers: { "Turbo-Frame" => "zakat-result" } }
+    travel 3.minutes do
+      get zakat_path
+      assert_select "turbo-frame[data-polling-url-value]", count: 0
+      assert_select "p", text: /Recalculate/
+    end
+  end
+
+  test "a failed refresh keeps the last estimate and the warning clears on success" do
+    @user.create_zakat_setting!(enabled: true)
+    result = zakat_evaluation_for(@user)
+    Zakat::Evaluator.any_instance.stubs(:evaluate!).raises(Timeout::Error, "private details")
+    assert_raises(Timeout::Error) { ZakatEvaluationJob.perform_now(@user) }
+    get zakat_path
+    assert_select "p", text: /calculation failed.*previous calculation/i
+    assert_select "#zakat-summary-title"
+    assert_no_match(/private details|Refresh shortly/, response.body)
+    result.update!(as_of: Date.current, evaluated_at: Time.current)
+    get zakat_path
+    assert_select "p", text: /calculation failed/i, count: 0
+    assert_select "turbo-frame[data-polling-url-value]", count: 0
   end
 
   test "the main navigation always links to Zakat, without loading the member's setting" do

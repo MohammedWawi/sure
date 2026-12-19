@@ -52,6 +52,23 @@ class ZakatEvaluation < ApplicationRecord
     hawls.find(&:running?)
   end
 
+  def partial_history?
+    wealth.present? && disclosures.any? { |gap| gap["kind"] == "history_starts_later" }
+  end
+
+  def hawl_start_on
+    Date.iso8601(setting(:hawl_start_on)) if setting(:hawl_start_on).present?
+  end
+
+  # Use the first hawl, even if it later broke or completed. A later
+  # running hawl does not mean that the original start was ineligible.
+  def hawl_start_issue
+    return if hawl_start_on.nil? || status == "no_accounts" || hawls.first&.started_on == hawl_start_on
+    return :missing_data if disclosures.any? { |gap| gap["kind"] == "missing_start_history" }
+
+    :below_nisab
+  end
+
   def completed_hawls
     hawls.select(&:completed?)
   end

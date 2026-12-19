@@ -10,7 +10,9 @@ class Zakat::MarketData
     from = @wealth.first_date
     return unless from
 
-    MetalPrice.import_range(metal: @metal, start_date: from, end_date: @wealth.to)
+    MetalPrice.import_range(metal: @metal, start_date: from, end_date: @wealth.to) do |error|
+      raise error || Provider::Error.new("Metal price import failed")
+    end
     # The metal quote is always in USD, even if every account is local.
     (@wealth.currencies | [ "USD" ]).excluding(@wealth.currency).each do |currency|
       ExchangeRate.import_provider_rates(from: currency, to: @wealth.currency, start_date: from, end_date: @wealth.to)

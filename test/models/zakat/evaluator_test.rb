@@ -117,7 +117,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert_equal BigDecimal("4000"), BigDecimal(months.last["wealth"])
   end
 
-  test "a counted account with no history is missing data, even beside a funded account" do
+  test "no balances stays unknown but one missing account does not hide known wealth" do
     savings = zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
     savings.balances.delete_all
 
@@ -125,9 +125,28 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     zakat_account("Checking", owner: @josh, balances: { @start => 2_000 })
     result = evaluate(@start)
 
-    assert_nil result.wealth
-    assert_empty result.hawls
+    assert_equal 2_000, result.wealth
+    assert_equal @start, result.running_hawl.started_on
+    assert_nil result.lines.find { |line| line["name"] == "Savings" }["amount"]
     assert_equal "Savings", result.disclosures.sole["account_name"]
+  end
+
+  test "automatic and manual hawls keep running as later balances and debts become available" do
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000 })
+    zakat_account("Savings", owner: @josh, balances: { @start + 3 => 500 })
+    zakat_account("Card", owner: @josh, type: CreditCard, balances: { @start + 4 => 200 })
+
+    [ nil, @start + 1 ].each do |chosen|
+      @josh.zakat_setting.update!(hawl_start_on: chosen)
+      result = evaluate(@start + 5)
+      hawl = result.hawls.sole
+      assert_equal chosen || @start, hawl.started_on
+      assert_equal 1_000, hawl.start_wealth
+      assert_equal 1_300, hawl.latest_wealth
+      assert_equal 32.5, result.months.last.fetch("zakat").to_d
+      assert_nil result.hawl_start_issue
+      assert_equal %w[Card Savings], result.disclosures.pluck("account_name").sort
+    end
   end
 
   test "reports both a late metal price and the missing conversion once prices start" do
@@ -207,6 +226,58 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert_equal "missing_data", result.status
     assert_equal "missing_exchange_rate", result.disclosures.sole["kind"]
     assert DebugLogEntry.exists?(source: "Zakat::MarketData", family: zakat_family, level: "warn")
+  end
+
+  test "a failed metal request never replaces the previous calculation" do
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    original = evaluate(@start)
+    provider = Provider::YahooFinance.new
+    MetalPrice.stubs(:provider).returns(provider)
+    provider.expects(:fetch_metal_prices).returns(Provider::Response.new(success?: false, data: nil, error: Provider::Error.new("offline")))
+
+    assert_raises(Provider::Error) { Zakat::Evaluator.new(@josh, as_of: @start + 1).evaluate!(import: true) }
+    assert_equal @start, original.reload.as_of
+  end
+
+  test "a chosen start carries balances forward and excludes earlier hawls and lows until reset" do
+    @josh.zakat_setting.update!(zakat_base: "minimum")
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000, @start + 365 => 2_000 })
+    chosen = @start + 375
+    original = evaluate(chosen + 1)
+    assert_equal 1, original.completed_hawls.size
+
+    @josh.zakat_setting.update!(hawl_start_on: chosen)
+    assert original.outdated?
+    result = evaluate(chosen + 1)
+    assert_equal chosen.iso8601, result.setting(:hawl_start_on)
+    assert_equal chosen, result.hawls.sole.started_on
+    assert_equal 50, result.running_hawl.zakat_amount
+    assert_equal 50, result.months.sole.fetch("zakat").to_d
+
+    @josh.zakat_setting.update!(hawl_start_on: nil)
+    restored = evaluate(chosen + 1)
+    assert_equal @start, restored.completed_hawls.sole.started_on
+    assert_nil restored.setting(:hawl_start_on)
+  end
+
+  test "a chosen date cannot force a start below nisab or override continuity" do
+    @josh.zakat_setting.update!(hawl_start_on: @start + 1)
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000, @start + 1 => 500, @start + 2 => 850, @start + 3 => 800 })
+
+    result = evaluate(@start + 3)
+    assert_equal @start + 2, result.hawls.sole.started_on
+    assert_equal "below_nisab", result.hawls.sole.stop_reason
+    assert_equal :below_nisab, result.hawl_start_issue
+  end
+
+  test "a chosen date before the first balance is disclosed and never invents a year of wealth" do
+    @josh.zakat_setting.update!(hawl_start_on: @start - 400)
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000 })
+
+    result = evaluate(@start + 1)
+    assert_equal @start, result.hawls.sole.started_on
+    assert_equal :missing_data, result.hawl_start_issue
+    assert_equal "missing_start_history", result.disclosures.sole["kind"]
   end
 
   private

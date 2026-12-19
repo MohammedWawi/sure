@@ -18,8 +18,8 @@ class MetalPrice < ApplicationRecord
       nil
     end
 
-    def import_range(metal:, start_date:, end_date:)
-      MetalPrice::Importer.new(metal: metal, start_date: start_date, end_date: end_date).import
+    def import_range(metal:, start_date:, end_date:, &on_failure)
+      MetalPrice::Importer.new(metal: metal, start_date: start_date, end_date: end_date).import(&on_failure)
     end
 
     # { date => BigDecimal price per gram } for the stored prices from the

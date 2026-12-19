@@ -13,7 +13,8 @@ class Settings::ZakatController < ApplicationController
     @setting = Current.user.zakat_setting!
 
     if @setting.update(setting_params)
-      redirect_to settings_zakat_path, notice: t(".saved")
+      anchor = "zakat-hawl-start" if setting_params.key?(:hawl_start_mode)
+      redirect_to settings_zakat_path(anchor: anchor), notice: t(".saved")
     else
       @board = Zakat::AccountBoard.new(Current.user, setting: @setting)
       render :show, status: :unprocessable_entity
@@ -22,6 +23,7 @@ class Settings::ZakatController < ApplicationController
 
   private
     def setting_params
-      params.require(:zakat_setting).permit(:enabled, :nisab_metal, :year_type, :hawl_method, :zakat_base, :ownership_basis, :currency)
+      params.require(:zakat_setting).permit(:enabled, :nisab_metal, :year_type, :hawl_method, :zakat_base,
+                                           :ownership_basis, :currency, :hawl_start_mode, :hawl_start_on)
     end
 end

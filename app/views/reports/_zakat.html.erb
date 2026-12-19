@@ -1,39 +1,45 @@
-<%# locals: (evaluation:, period:) %>
-<% due = evaluation.completed_in(period) %>
-<% running = evaluation.running_hawl %>
+<%# locals: (evaluation:, state:, period:) %>
 <div class="@container space-y-4">
-  <%= render DS::Alert.new(message: t("zakat.outdated"), variant: :warning) if evaluation.outdated? %>
-  <p class="text-sm text-secondary"><%= t(".description") %></p>
+  <%= render "zakat/calculation_notice", state: state, evaluation: evaluation %>
+  <% if evaluation %>
+    <% due = evaluation.completed_in(period) %>
+    <% running = evaluation.running_hawl %>
+    <p class="text-sm text-secondary"><%= t(".description") %></p>
+    <% if evaluation.hawl_start_on %>
+      <p class="text-sm text-secondary"><%= zakat_start_label(evaluation) %></p>
+    <% end %>
 
-  <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
-    <div class="bg-container border border-primary rounded-lg p-4 space-y-2">
-      <h3 class="text-sm font-medium text-secondary"><%= t(".due_in_period") %></h3>
-      <% if due.any? %>
-        <p class="text-2xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
-          <%= format_money(Money.new(due.sum(&:zakat_amount), evaluation.currency)) %>
-        </p>
-        <%= render DS::Table.new(rows: due, label: t(".due_in_period")) do |table| %>
-          <% table.with_column(t(".due_on")) { |hawl| format_date(hawl.ends_on) } %>
-          <% table.with_column(t(".base"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.base_money) } %>
-          <% table.with_column(t(".zakat"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.zakat_amount_money) } %>
+    <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
+      <div class="bg-container border border-primary rounded-lg p-4 space-y-2">
+        <h3 class="text-sm font-medium text-secondary"><%= t(".due_in_period") %></h3>
+        <% if due.any? %>
+          <p class="text-sm text-secondary"><%= t("zakat.payment_note") %></p>
+          <p class="text-2xl font-semibold text-primary whitespace-nowrap privacy-sensitive">
+            <%= format_money(Money.new(due.sum(&:zakat_amount), evaluation.currency)) %>
+          </p>
+          <%= render DS::Table.new(rows: due, label: t(".due_in_period")) do |table| %>
+            <% table.with_column(t(".due_on")) { |hawl| format_date(hawl.ends_on) } %>
+            <% table.with_column(t(".base"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.base_money) } %>
+            <% table.with_column(t(".zakat"), numeric: true, class: "privacy-sensitive") { |hawl| format_money(hawl.zakat_amount_money) } %>
+          <% end %>
+        <% else %>
+          <p class="text-sm text-secondary"><%= t(".none_due") %></p>
         <% end %>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t(".none_due") %></p>
-      <% end %>
-    </div>
+      </div>
 
-    <div class="bg-container border border-primary rounded-lg p-4 space-y-2">
-      <h3 class="text-sm font-medium text-secondary"><%= t(".current") %></h3>
-      <% if running %>
-        <p class="text-sm text-primary">
-          <%= t(".running", started: format_date(running.started_on), ends: format_date(running.ends_on),
-                date: format_date(evaluation.as_of), amount: format_money(running.zakat_amount_money)) %>
-        </p>
-      <% else %>
-        <p class="text-sm text-secondary"><%= t("zakat.summary.status.#{evaluation.status}.description") %></p>
-      <% end %>
+      <div class="bg-container border border-primary rounded-lg p-4 space-y-2">
+        <h3 class="text-sm font-medium text-secondary"><%= t(".current") %></h3>
+        <% if running %>
+          <p class="text-sm text-primary">
+            <%= t(".running", started: format_date(running.started_on), ends: format_date(running.ends_on),
+                  date: format_date(evaluation.as_of), amount: format_money(running.zakat_amount_money)) %>
+          </p>
+        <% else %>
+          <p class="text-sm text-secondary"><%= t("zakat.summary.status.#{evaluation.status}.description") %></p>
+        <% end %>
+      </div>
     </div>
-  </div>
+  <% end %>
 
   <%= render DS::Link.new(text: t(".see_details"), href: zakat_path, variant: :secondary, icon: "arrow-right", icon_position: :right) %>
 </div>

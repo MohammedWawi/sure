@@ -43,6 +43,39 @@ class Settings::ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[silver solar start_end minimum EUR], [ setting.nisab_metal, setting.year_type, setting.hawl_method, setting.zakat_base, setting.currency ]
   end
 
+  test "a member can choose a start, edit other settings and switch back to automatic" do
+    setting = @user.create_zakat_setting!(enabled: true)
+    chosen = 1.month.ago.to_date
+    get settings_zakat_path
+    assert_select "#zakat-hawl-start input[value=automatic][checked]"
+    assert_select "input[type=date][max=?]", Date.current.iso8601
+
+    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) do
+      patch settings_zakat_path, params: { zakat_setting: { hawl_start_mode: "manual", hawl_start_on: chosen.iso8601 } }
+    end
+    assert_redirected_to settings_zakat_path(anchor: "zakat-hawl-start")
+    follow_redirect!
+    assert_select "#zakat-hawl-start input[value=manual][checked]"
+    assert_select "input[type=date][value=?]", chosen.iso8601
+
+    patch settings_zakat_path, params: { zakat_setting: { year_type: "solar" } }
+    assert_equal chosen, setting.reload.hawl_start_on
+    patch settings_zakat_path, params: { zakat_setting: { hawl_start_mode: "automatic", hawl_start_on: chosen.iso8601 } }
+    assert_nil setting.reload.hawl_start_on
+  end
+
+  test "invalid manual dates never replace the saved choice or enqueue a calculation" do
+    setting = @user.create_zakat_setting!(enabled: true)
+    assert_no_enqueued_jobs(only: ZakatEvaluationJob) do
+      [ "", "2025-02-30", Date.tomorrow.iso8601 ].each do |date|
+        patch settings_zakat_path, params: { zakat_setting: { hawl_start_mode: "manual", hawl_start_on: date } }
+        assert_response :unprocessable_entity
+        assert_select "#zakat-hawl-start input[value=manual][checked]"
+      end
+    end
+    assert_nil setting.reload.hawl_start_on
+  end
+
   test "refuses an unknown choice" do
     @user.create_zakat_setting!(enabled: true)
 

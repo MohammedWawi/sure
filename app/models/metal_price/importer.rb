@@ -5,8 +5,8 @@
 # The days between two stored prices are market holidays, not gaps to fill.
 # Nothing older than the provider keeps is asked for; those days stay
 # without a price and are disclosed.
-# A provider failure is logged for support and imports nothing; the Zakat
-# evaluation then discloses the missing price rather than guessing it.
+# A failed request is logged and imports nothing. Callers can distinguish
+# it from a successful response with no trading days via the block.
 class MetalPrice::Importer
   attr_reader :metal, :start_date, :end_date
 
@@ -18,10 +18,13 @@ class MetalPrice::Importer
   end
 
   # The number of prices stored.
-  def import
-    return 0 if @provider.nil?
+  def import(&on_failure)
+    if @provider.nil?
+      on_failure&.call(Provider::Error.new("No metal price provider"))
+      return 0
+    end
 
-    ranges_to_fetch.sum { |range| fetch_and_store(range) }
+    ranges_to_fetch.sum { |range| fetch_and_store(range, &on_failure) }
   end
 
   private
@@ -48,6 +51,7 @@ class MetalPrice::Importer
 
       unless response.success?
         report_failure(range, response.error)
+        yield(response.error) if block_given?
         return 0
       end
 

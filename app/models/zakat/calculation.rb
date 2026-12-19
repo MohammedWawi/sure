@@ -13,7 +13,7 @@ class Zakat::Calculation
       status: status, as_of: as_of, currency: wealth.currency,
       wealth: wealth.net[as_of], nisab: nisab.nisab[as_of], price_per_gram: nisab.price_per_gram[as_of],
       settings: setting.snapshot, lines: wealth.lines.map(&:to_h),
-      disclosures: (wealth.disclosures + nisab.disclosures).map(&:to_h), months: months
+      disclosures: disclosures, months: months
     }
   end
 
@@ -23,6 +23,15 @@ class Zakat::Calculation
 
   private
     attr_reader :setting, :wealth, :nisab, :as_of
+
+    def disclosures
+      gaps = (wealth.disclosures + nisab.disclosures).map(&:to_h)
+      start = setting.hawl_start_on
+      if start && wealth.counted_accounts? && (wealth.net[start].nil? || nisab.nisab[start].nil?)
+        gaps << { kind: :missing_start_history, date: start }
+      end
+      gaps
+    end
 
     def status
       return "no_accounts" unless wealth.counted_accounts?

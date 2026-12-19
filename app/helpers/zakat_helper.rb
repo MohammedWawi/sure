@@ -1,4 +1,11 @@
 module ZakatHelper
+  def zakat_start_label(evaluation)
+    date = evaluation.hawl_start_on
+    return t("zakat.summary.start.automatic") unless date
+
+    t("zakat.summary.start.manual", date: format_date(date))
+  end
+
   def zakat_money(amount, currency, unknown: t("zakat.summary.unknown"))
     return unknown if amount.blank?
 
@@ -19,6 +26,10 @@ module ZakatHelper
   end
 
   def zakat_disclosure_message(disclosure)
+    if disclosure["kind"] == "missing_start_history"
+      return t("zakat.disclosures.missing_start_history", date: format_date(Date.iso8601(disclosure.fetch("date"))))
+    end
+
     name = disclosure.fetch("account_name")
     name = t("zakat.metals.#{name}").capitalize if disclosure["account_id"].blank?
     key = "zakat.disclosures.#{disclosure.fetch("kind")}"

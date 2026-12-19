@@ -328,7 +328,7 @@ class ReportsController < ApplicationController
     # collapse state are left out: they are applied when the page is served.
     def report_member_version
       user = Current.user
-      [ user.reports_biggest_expenses_limit, user.preview_features_enabled?, user.role, user.zakat_enabled?, zakat_evaluation&.outdated? ].join(",")
+      [ user.reports_biggest_expenses_limit, user.preview_features_enabled?, user.role, user.zakat_enabled?, zakat_evaluation_state ].join(",")
     end
 
     # The member's own stored Zakat result, shown only while Zakat is on.
@@ -336,6 +336,10 @@ class ReportsController < ApplicationController
       return @zakat_evaluation if defined?(@zakat_evaluation)
 
       @zakat_evaluation = (Current.user.zakat_evaluation if Current.user.zakat_enabled?)
+    end
+
+    def zakat_evaluation_state
+      @zakat_evaluation_state ||= Current.user.zakat_setting.evaluation_state(zakat_evaluation) if Current.user.zakat_enabled?
     end
 
     # Everything the body is drawn from: the family's data (a completed sync,
@@ -441,8 +445,8 @@ class ReportsController < ApplicationController
           key: "zakat",
           title: "reports.zakat.title",
           partial: "reports/zakat",
-          locals: { evaluation: zakat_evaluation, period: @start_date..@end_date },
-          visible: zakat_evaluation.present?,
+          locals: { evaluation: zakat_evaluation, state: zakat_evaluation_state, period: @start_date..@end_date },
+          visible: zakat_evaluation.present? || %i[failed delayed].include?(zakat_evaluation_state),
           collapsible: true
         }
       ]

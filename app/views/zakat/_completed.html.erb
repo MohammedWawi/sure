@@ -5,6 +5,7 @@
   <% if completed.empty? %>
     <p class="text-sm text-secondary"><%= t(".none") %></p>
   <% else %>
+    <p class="text-sm text-secondary"><%= t("zakat.payment_note") %></p>
     <%= render DS::Table.new(rows: completed, label: t(".title")) do |table| %>
       <% table.with_column(t(".due_on")) { |hawl| format_date(hawl.ends_on) } %>
       <% table.with_column(t(".started_on")) { |hawl| format_date(hawl.started_on) } %>

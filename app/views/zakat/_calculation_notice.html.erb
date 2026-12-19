@@ -1,0 +1,11 @@
+<%# locals: (state:, evaluation:) %>
+<% if state == :failed %>
+  <%= render DS::Alert.new(message: t(evaluation ? "zakat.failed_with_result" : "zakat.failed"), variant: :error, live: :alert) %>
+<% elsif state == :delayed %>
+  <%= render DS::Alert.new(message: t(evaluation ? "zakat.delayed_with_result" : "zakat.delayed"), variant: :warning) %>
+<% elsif evaluation && state.in?(%i[pending outdated]) %>
+  <%= render DS::Alert.new(message: t("zakat.#{state}"), variant: :warning) %>
+<% end %>
+<% if evaluation&.partial_history? %>
+  <%= render DS::Alert.new(message: t("zakat.partial_history"), variant: :info) %>
+<% end %>

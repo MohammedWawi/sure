@@ -11,17 +11,20 @@
   </header>
 <% end %>
 
-<% if @evaluation.nil? %>
-  <%= render DS::EmptyState.new(icon: "hourglass", title: t(".calculating_title"), description: t(".calculating_description")) %>
-<% else %>
+<% polling = @evaluation_state == :pending ? { controller: "polling", polling_url_value: zakat_path } : {} %>
+<%= turbo_frame_tag "zakat-result", target: "_top", data: polling do %>
   <div class="space-y-6">
-    <%= render DS::Alert.new(message: t("zakat.outdated"), variant: :warning) if @evaluation.outdated? %>
-    <%= render "zakat/summary", evaluation: @evaluation %>
-    <%= render "zakat/months", evaluation: @evaluation if @evaluation.months.any? %>
-    <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>
-    <%= render "zakat/completed", evaluation: @evaluation %>
-    <%= render "zakat/hawls", evaluation: @evaluation %>
-    <%= render "zakat/accounts", evaluation: @evaluation %>
-    <%= render "zakat/basis", evaluation: @evaluation %>
+    <%= render "zakat/calculation_notice", state: @evaluation_state, evaluation: @evaluation %>
+    <% if @evaluation %>
+      <%= render "zakat/summary", evaluation: @evaluation %>
+      <%= render "zakat/months", evaluation: @evaluation if @evaluation.months.any? %>
+      <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>
+      <%= render "zakat/completed", evaluation: @evaluation %>
+      <%= render "zakat/hawls", evaluation: @evaluation %>
+      <%= render "zakat/accounts", evaluation: @evaluation %>
+      <%= render "zakat/basis", evaluation: @evaluation %>
+    <% elsif @evaluation_state == :pending %>
+      <%= render DS::EmptyState.new(icon: "hourglass", title: t(".calculating_title"), description: t(".calculating_description")) %>
+    <% end %>
   </div>
 <% end %>

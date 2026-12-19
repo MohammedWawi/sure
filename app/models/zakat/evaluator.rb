@@ -11,7 +11,7 @@ class Zakat::Evaluator
     setting = @user.zakat_setting!
     currency = setting.calculation_currency
     board = Zakat::AccountBoard.new(@user, setting: setting)
-    wealth = Zakat::WealthSeries.new(board: board, currency: currency, to: @as_of)
+    wealth = Zakat::WealthSeries.new(board: board, currency: currency, from: setting.hawl_start_on, to: @as_of)
     Zakat::MarketData.new(wealth: wealth, metal: setting.nisab_metal).import! if import
 
     nisab = Zakat::NisabSeries.new(metal: setting.nisab_metal, grams: setting.nisab_grams, currency: currency,

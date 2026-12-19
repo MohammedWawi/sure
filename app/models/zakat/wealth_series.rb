@@ -8,8 +8,8 @@
 #   (BR19).
 # - Each day's balance is converted at that day's rate (BR15, BR16). A day on
 #   which a counted balance or transfer has no rate is unknown (BR22).
-#   A counted account with no history leaves the total unknown. A later
-#   first balance is disclosed if the account begins with money in it.
+#   An account contributes from its first balance. Missing histories are
+#   disclosed separately, so they do not mask other accounts' balances.
 # - A transfer between two of their counted accounts whose two sides are
 #   dated apart leaves the money in neither account for a few days. Those
 #   days count it where it left from, so moving money between their own
@@ -18,16 +18,22 @@ class Zakat::WealthSeries
   Line = Data.define(:account_id, :name, :liability, :balance, :currency, :owners, :percent, :counted, :amount)
   Disclosure = Data.define(:kind, :account_id, :account_name, :date)
 
-  attr_reader :board, :currency, :to
+  attr_reader :board, :currency, :from, :to
 
-  def initialize(board:, currency:, to:)
+  def initialize(board:, currency:, to:, from: nil)
     @board = board
     @currency = currency
+    @from = from
     @to = to
   end
 
+  # Bound the walk, not the balance query. The last balance before the
+  # chosen date and any transfers already in transit still count that day.
   def first_date
-    @first_date ||= counted.filter_map { |entry| balances_by_account[entry.account.id]&.first&.first }.min
+    @first_date ||= begin
+      earliest = counted.filter_map { |entry| balances_by_account[entry.account.id]&.first&.first }.min
+      [ earliest, from ].compact.max if earliest && (!from || from <= to)
+    end
   end
 
   def counted_accounts?
@@ -95,8 +101,14 @@ class Zakat::WealthSeries
 
     def walk
       @disclosures = {}
-      missing = counted.reject { |entry| balances_by_account.key?(entry.account.id) }
-      missing.each { |entry| disclose(:history_starts_later, entry, nil) }
+      counted.each do |entry|
+        opening = balances_by_account[entry.account.id]&.first
+        if opening.nil?
+          disclose(:history_starts_later, entry, nil)
+        elsif first_date && opening.first > first_date && !opening[1].zero?
+          disclose(:history_starts_later, entry, opening.first)
+        end
+      end
       return {} if first_date.nil?
 
       positions = Hash.new(-1)
@@ -104,7 +116,7 @@ class Zakat::WealthSeries
 
       dates.index_with do |date|
         total = BigDecimal("0")
-        known = missing.empty? && !adjustments[date].nil?
+        known = !adjustments[date].nil?
 
         counted.each do |entry|
           rows = balances_by_account[entry.account.id] || []
@@ -112,11 +124,7 @@ class Zakat::WealthSeries
           position += 1 while position + 1 < rows.size && rows[position + 1].first <= date
           positions[entry.account.id] = position
 
-          # A later opening balance is only a gap when it is nonzero.
-          if position.negative?
-            disclose(:history_starts_later, entry, rows.first.first) if rows.any? && !rows.first[1].zero?
-            next
-          end
+          next if position.negative?
 
           _, balance, balance_currency = rows[position]
           rate = rates.rate(balance_currency, date)

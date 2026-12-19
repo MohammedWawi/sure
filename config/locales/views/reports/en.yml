@@ -242,12 +242,12 @@ en:
       and_more: "+%{count} more"
     zakat:
       title: Zakat
-      description: Zakat that fell due in this period, and where your current hawl stands.
-      due_in_period: Due in this period
+      description: Estimates for completed hawls in this period and the status of your current hawl.
+      due_in_period: Estimated for this period
       none_due: No hawl completed in this period.
       current: Current hawl
       running: This hawl started on %{started} and could complete on %{ends}. The estimate on %{date} was %{amount}.
-      due_on: Due on
+      due_on: Completed on
       base: Zakatable wealth
       zakat: Zakat
       total: Total

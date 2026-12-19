@@ -16,6 +16,19 @@ class ZakatSetting < ApplicationRecord
 
   belongs_to :user
 
+  # Only the date is stored. A blank date means automatic. The submitted
+  # radio choice distinguishes a reset from an incomplete manual entry.
+  attr_writer :hawl_start_mode
+
+  def hawl_start_mode
+    @hawl_start_mode || (hawl_start_on_before_type_cast.present? ? "manual" : "automatic")
+  end
+
+  before_validation :apply_hawl_start_mode
+  validates :hawl_start_mode, inclusion: { in: %w[automatic manual] }
+  validates :hawl_start_on, presence: true, if: -> { hawl_start_mode == "manual" }
+  validates :hawl_start_on, comparison: { less_than_or_equal_to: -> { Date.current } }, allow_nil: true
+
   validates :nisab_metal, inclusion: { in: NISAB_METALS }
   validates :year_type, inclusion: { in: YEAR_TYPES }
   validates :hawl_method, inclusion: { in: HAWL_METHODS }
@@ -44,14 +57,32 @@ class ZakatSetting < ApplicationRecord
   # The choices an evaluation was made with, kept beside its result.
   def snapshot
     { "nisab_metal" => nisab_metal, "year_type" => year_type, "hawl_method" => hawl_method, "zakat_base" => zakat_base,
-      "ownership_basis" => ownership_basis, "currency" => calculation_currency, "rate" => rate.to_s }
+      "ownership_basis" => ownership_basis, "currency" => calculation_currency, "rate" => rate.to_s,
+      "hawl_start_on" => hawl_start_on&.iso8601 }.compact
   end
 
   def evaluate_later
     ZakatEvaluationJob.perform_later(user)
   end
 
+  # Compare when attempts began. A late failure must not hide a more recent
+  # success. A lost job also needs a way out of the waiting state.
+  def evaluation_state(result)
+    finished = [ evaluation_failed_at, result&.evaluated_at ].compact.max
+    if evaluation_requested_at && (!finished || evaluation_requested_at > finished)
+      return evaluation_requested_at > 2.minutes.ago ? :pending : :delayed
+    end
+    return :failed if evaluation_failed_at && (!result || evaluation_failed_at > result.evaluated_at)
+    return :empty unless result
+
+    result.outdated? ? :outdated : :ready
+  end
+
   private
+    def apply_hawl_start_mode
+      self.hawl_start_on = nil if @hawl_start_mode == "automatic"
+    end
+
     def currency_is_known
       return if currency.blank?
 

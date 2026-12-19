@@ -17,9 +17,11 @@
 <% end %>
 
 <% if @setting.enabled? %>
+  <%= render "settings/zakat/hawl_start", setting: @setting %>
+
   <%= settings_section title: t(".calculation_title"), subtitle: t(".calculation_subtitle") do %>
     <%= styled_form_with model: @setting, url: settings_zakat_path, method: :patch, class: "space-y-4", data: { controller: "auto-submit-form" } do |form| %>
-      <% if @setting.errors.any? %>
+      <% if @setting.errors.any? && !@setting.errors.include?(:hawl_start_on) && !@setting.errors.include?(:hawl_start_mode) %>
         <%= render DS::Alert.new(message: @setting.errors.full_messages.to_sentence, variant: :error) %>
       <% end %>
       <%= form.select :nisab_metal, ZakatSetting::NISAB_METALS.map { |value| [ t(".nisab_metal.#{value}"), value ] },

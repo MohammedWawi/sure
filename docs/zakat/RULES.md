@@ -28,8 +28,11 @@ daily 04:30 ──> ZakatDailyEvaluationJob ───────────┘
 ```
 
 Only the final write locks the member. The calculation date and job start
-time prevent older work from replacing a newer result. While the saved
-date or choices are out of date, both views label the previous calculation.
+time prevent older work from replacing a newer result. The setting stores
+when a calculation was requested and when the last failed attempt began.
+Both views compare those times with the last successful calculation and
+label any previous result. The Zakat page checks for updates for up to
+two minutes. A failure stops the checks immediately and offers a retry.
 
 The daily `MarketDataImporter` also brings in the latest gold and silver
 prices for the nisab metals that members chose.
@@ -40,13 +43,28 @@ prices for the nisab metals that members chose.
 |---|---|---|
 | Nisab metal | gold 85 g, silver 595 g | gold |
 | Year | lunar (354 days, 2.5%), solar (one calendar year, 2.577%) | lunar |
+| Hawl start | automatic from account history, or a chosen date to begin checking | automatic |
 | Hawl continuity | continuous, start and end only | continuous |
 | Zakat is due on | wealth on the completion day, lowest wealth during the hawl | completion day |
 | Calculation currency | any currency | the family's currency |
 | Shared accounts | owner plus members who include it in their finances, owner plus every member it is shared with | finance members |
 | Accounts | counted or not, and a percentage, for each asset; deducted or not for each liability | see BR17 |
 
-Results are on a separate page, `/zakat`, and in a Zakat section of Reports.
+A blank `ZakatSetting#hawl_start_on` uses the full history. A chosen date
+sets the first day Sure checks for eligibility. Balances carried forward
+and transfers already in transit still count. Earlier hawls and monthly
+estimates are left out of the result. Switching back to automatic restores
+them from the original records.
+
+The selected date must be today or earlier. If wealth is below nisab on
+that date, the first qualifying day starts the hawl. In both start modes,
+each asset or debt contributes from its first recorded balance. Missing
+accounts are flagged and the estimate continues with available balances.
+Adding an account does not reset a hawl unless the new total breaks the
+selected continuity rule.
+
+Results appear on `/zakat` and in Reports. Completed estimates may include
+amounts already paid. Sure does not track payments.
 The page also charts an estimate for each of the last 12 months: the Zakat
 that would be due if a hawl completed at the month's end (zero below nisab),
 stored with the evaluation (`ZakatEvaluation#months`). For the minimum
@@ -60,7 +78,7 @@ days have no estimate. Gaps in the data are listed in one collapsed panel.
 |---|---|---|
 | BR1 | Eligibility is checked at the end of each day and after every transaction or account change. | `ZakatDailyEvaluationJob` (config/schedule.yml), `Family::Syncer` and `Account::Syncer#perform_post_sync` (an account deletion syncs the family), `ZakatSetting` and `ZakatAccountChoice` `after_commit` |
 | BR2 | Each member is assessed on their own. | One `ZakatSetting`, `ZakatEvaluation` and set of choices per user (`User::ZakatPayer`) |
-| BR3 | A hawl starts when wealth reaches nisab, for the metal the member chose. | `Zakat::HawlTracker`, `Zakat::NisabSeries`, `ZakatSetting#nisab_grams` |
+| BR3 | A hawl starts when wealth reaches nisab on or after the first day being checked. | `Zakat::WealthSeries#first_date`, `Zakat::HawlTracker`, `Zakat::NisabSeries`, `ZakatSetting#nisab_grams` |
 | BR4 | The hawl lasts a lunar or a solar year. | `Zakat.hawl_end` |
 | BR5 | With continuity, wealth must stay at or above nisab every day of the hawl. | `Zakat::HawlTracker` (`continuous`) |
 | BR6 | Falling below nisab breaks the hawl, which starts again when wealth reaches nisab. | `Zakat::HawlTracker`, stop reason `below_nisab` |
@@ -79,7 +97,7 @@ days have no estimate. Gaps in the data are listed in one collapsed panel.
 | BR19 | Debts are deducted as the member chooses. | The Deducted and Not deducted columns |
 | BR20 | Transfers between the member's own accounts don't change their wealth. | `Zakat::WealthSeries#in_transit_adjustments` applies each day's rate to confirmed transfers between counted accounts until settlement |
 | BR21 | When a hawl completes, Zakat is 2.5% of net zakatable wealth (2.577% for a solar year). | `Zakat::RATES`, `ZakatSetting#rate`, `ZakatSetting#zakat_base` |
-| BR22 | Missing history is disclosed, never counted as zero. | A counted account with no balances makes wealth unknown. A missing rate or price also stops a running hawl (`missing_data`). Later opening balances, missing rates, missing prices and stale prices are disclosed separately. |
+| BR22 | Missing history is disclosed, never counted as zero. | Estimates use available balances and flag incomplete history. With no balances, a missing required exchange rate or no usable metal price, the day remains unknown (`missing_data`). |
 
 ## Regression tests
 
@@ -92,12 +110,13 @@ bin/rails test test/controllers/reports_controller_test.rb -n /Zakat/
 
 ## Prices
 
-Gold and silver prices come from Yahoo Finance (`GC=F`, `SI=F`, US dollars
-per troy ounce), stored per gram in `metal_prices` and shared by every family
-like exchange rates. Nobody types a price in. When the provider fails, the
-failure is recorded with `DebugLogEntry` and the missing days are disclosed.
-No price older than the provider keeps (ten years for Yahoo Finance) is asked
-for; days before that have no price and are disclosed.
+Gold and silver prices come from Yahoo Finance futures (`GC=F`, `SI=F`).
+Sure divides the USD quote per troy ounce by 31.1034768 and stores prices
+per gram in `metal_prices`. Closed markets carry forward the last quote.
+If a metal request fails, the job keeps the last successful result and
+reports a failed calculation. Technical details stay in the logs.
+The provider supplies up to ten years of history. Earlier days without
+prices appear as gaps in the calculation.
 
 ## Demo data
 

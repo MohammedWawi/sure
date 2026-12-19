@@ -1,19 +1,33 @@
 ---
 en:
   zakat:
-    outdated: This is a previous calculation. The date or your settings have changed. Refresh shortly to check for an updated result.
+    payment_note: These estimates may include Zakat you already paid. Sure does not track payments.
+    outdated: This is a previous calculation. Select Recalculate on the Zakat page to update it.
+    pending: Showing your previous calculation while Sure updates your estimate.
+    partial_history: Estimates use available balances. Missing account history may change your hawl dates or Zakat amount.
+    failed: Zakat calculation failed. Select Recalculate to try again.
+    failed_with_result: Zakat calculation failed. This is your previous calculation. Select Recalculate to try again.
+    delayed: No result yet. Select Recalculate to try again.
+    delayed_with_result: No new result yet. This is your previous calculation. Select Recalculate to try again.
     metals:
       gold: gold
       silver: silver
     show:
       title: Zakat
-      subtitle: Your hawl, your nisab and the Zakat due, worked out from your account history.
+      subtitle: Follow your hawl and see how your account balances compare with nisab.
       settings: Zakat settings
       recalculate: Recalculate
       calculating_title: Working out your Zakat
-      calculating_description: This takes a moment the first time. Refresh the page shortly.
+      calculating_description: Your estimate will appear here automatically.
       turn_on: Turn on Zakat to see your results.
     summary:
+      start:
+        label: Hawl start
+        automatic: Automatic from your account history
+        manual: Checking from %{date}
+        change: Change start
+        missing_data: Sure could not verify your wealth or nisab on %{date}. Tracking starts when available balances first reach a known nisab.
+        below_nisab: Your wealth was below nisab on %{date}. Tracking starts on the next day your wealth reaches nisab.
       status:
         hawl_running:
           title: Estimated Zakat for the current hawl
@@ -40,8 +54,9 @@ en:
       title:
         one: 1 gap in your data
         other: "%{count} gaps in your data"
-      hint: A hawl stops when wealth or nisab is unknown. Older prices and accounts with shorter histories are also listed here.
-      history_starts_later: "%{name} had a balance when its history began on %{date}. Earlier totals exclude this account."
+      hint: Each account counts from its first recorded balance. A hawl needs at least one balance, the required exchange rates and a known nisab.
+      history_starts_later: "%{name} had a balance when its history began on %{date}. Earlier balances are unknown."
+      missing_start_history: "Your chosen start date of %{date} could not be verified. Check opening balances, metal prices and exchange rates."
       missing_exchange_rate: "%{name}: no exchange rate from %{date}, so those days are unknown."
       missing_exchange_rate_none: "%{name}: no exchange rate, so its days are unknown."
       missing_metal_price: "%{name} prices start on %{date}. Earlier days can't be checked against nisab."
@@ -59,9 +74,9 @@ en:
       nisab: Nisab
       zakat: Estimated Zakat
     completed:
-      title: Zakat due
-      none: No hawl has completed yet.
-      due_on: Due on
+      title: Historical Zakat estimates
+      none: No hawl has completed in the selected history.
+      due_on: Completed on
       started_on: Hawl started
       base: Zakatable wealth
       rate: Rate
@@ -87,7 +102,7 @@ en:
         wealth_gone: Wealth ran out
         below_nisab_at_end: Below nisab when the hawl ended
         missing_data: Data missing
-        completed: Zakat due
+        completed: Zakat calculated
         running:
           one: 1 day to go
           other: "%{count} days to go"
@@ -111,4 +126,4 @@ en:
       disclaimer: A guide for your own records, not a religious ruling. Check with a scholar if you are unsure.
     evaluations:
       create:
-        queued: Recalculation requested. Refresh shortly to see the updated result.
+        queued: Recalculation requested.

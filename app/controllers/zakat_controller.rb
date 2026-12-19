@@ -6,6 +6,10 @@ class ZakatController < ApplicationController
     return redirect_to(settings_zakat_path, notice: t(".turn_on")) unless @setting&.enabled?
 
     @evaluation = Current.user.zakat_evaluation
-    ZakatEvaluationJob.perform_later(Current.user) if @evaluation.nil?
+    @evaluation_state = @setting.evaluation_state(@evaluation)
+    if @evaluation_state == :empty && !turbo_frame_request?
+      ZakatEvaluationJob.perform_later(Current.user)
+      @evaluation_state = :pending
+    end
   end
 end
