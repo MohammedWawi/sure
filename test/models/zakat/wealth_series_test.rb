@@ -86,6 +86,44 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     assert_equal BigDecimal("9000"), lines["Car"].balance
   end
 
+  test "a transfer needs its own daily rate only while in transit" do
+    from = zakat_account("Checking", owner: @josh, balances: { @day => 900 })
+    to = zakat_account("Savings", owner: @josh, balances: { @day => 0, @day + 3 => 120 })
+    transfer = transfer_between(from, to, 100, sent_on: @day, arrived_on: @day + 3)
+    transfer.outflow_transaction.entry.update!(currency: "EUR")
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @day + 1, rate: 1.1)
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @day + 2, rate: 1.2)
+
+    wealth = series(to: @day + 3)
+
+    assert_equal [ nil, 1_010, 1_020, 1_020 ], wealth.net.values
+    assert_equal :missing_exchange_rate, wealth.disclosures.sole.kind
+    assert_equal @day, wealth.disclosures.sole.date
+
+    MetalPrice.stubs(:import_range)
+    ExchangeRate.expects(:import_provider_rates).with(from: "EUR", to: "USD", start_date: @day, end_date: @day + 3)
+    Zakat::Evaluator.new(@josh, as_of: @day + 3).evaluate!(import: true)
+  end
+
+  test "a pending transfer suggestion cannot change wealth" do
+    from = zakat_account("Checking", owner: @josh, balances: { @day => 900 })
+    to = zakat_account("Savings", owner: @josh, balances: { @day => 0 })
+    transfer_between(from, to, 100, sent_on: @day, arrived_on: @day + 1).update!(status: "pending")
+
+    assert_equal 900, series(to: @day).net[@day]
+  end
+
+  test "a zero percent account needs neither history nor exchange rates" do
+    zakat_account("Checking", owner: @josh, balances: { @day => 1_000 })
+    ignored = zakat_account("Savings", owner: @josh, currency: "EUR", balances: { @day + 1 => 100 })
+    @josh.zakat_account_choices.create!(account: ignored, counted: true, percent: 0)
+
+    wealth = series(to: @day + 1)
+    assert_equal [ 1_000, 1_000 ], wealth.net.values
+    assert_empty wealth.disclosures
+    assert_equal 0, wealth.lines.find { |line| line.account_id == ignored.id }.amount
+  end
+
   private
     def series(to:)
       board = Zakat::AccountBoard.new(@josh, setting: @josh.zakat_setting!)

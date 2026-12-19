@@ -43,17 +43,20 @@ class Zakat::NisabSeries
 
   def disclosures
     list = []
-    missing = price_per_gram.select { |_, price| price.nil? }.keys
-    if missing.any?
-      if prices.keys.first.nil? || missing.first < prices.keys.first
-        # Prices start later than the history: name the day they start.
-        list << Disclosure.new(kind: :missing_metal_price, account_id: nil, account_name: metal, date: prices.keys.first)
-      else
-        list << Disclosure.new(kind: :missing_exchange_rate, account_id: nil, account_name: metal, date: missing.first)
+    first_price = prices.keys.first
+    if first_price.nil? || first_price > from
+      list << Disclosure.new(kind: :missing_metal_price, account_id: nil, account_name: metal, date: first_price)
+    end
+
+    # Once a metal price exists, only a missing USD conversion can leave it unknown.
+    if first_price
+      date = [ from, first_price ].max
+      if price_per_gram[date].nil?
+        list << Disclosure.new(kind: :missing_exchange_rate, account_id: nil, account_name: metal, date: date)
       end
     end
 
-    latest = prices.keys.select { |date| date <= to }.max
+    latest = prices.keys.last
     if latest && (to - latest).to_i > STALE_AFTER_DAYS
       list << Disclosure.new(kind: :stale_metal_price, account_id: nil, account_name: metal, date: latest)
     end

@@ -15,6 +15,7 @@
   <%= render DS::EmptyState.new(icon: "hourglass", title: t(".calculating_title"), description: t(".calculating_description")) %>
 <% else %>
   <div class="space-y-6">
+    <%= render DS::Alert.new(message: t("zakat.outdated"), variant: :warning) if @evaluation.outdated? %>
     <%= render "zakat/summary", evaluation: @evaluation %>
     <%= render "zakat/months", evaluation: @evaluation if @evaluation.months.any? %>
     <%= render "zakat/disclosures", evaluation: @evaluation if @evaluation.disclosures.any? %>

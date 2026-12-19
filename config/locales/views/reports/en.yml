@@ -246,8 +246,7 @@ en:
       due_in_period: Due in this period
       none_due: No hawl completed in this period.
       current: Current hawl
-      no_hawl: No hawl is running. Your zakatable wealth is below nisab or some data is missing.
-      running: Started %{started}, completes %{ends}. Zakat if it completes today, %{amount}.
+      running: This hawl started on %{started} and could complete on %{ends}. The estimate on %{date} was %{amount}.
       due_on: Due on
       base: Zakatable wealth
       zakat: Zakat

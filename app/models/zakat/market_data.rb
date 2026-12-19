@@ -1,39 +1,25 @@
-# Imports what an evaluation needs from the providers before it runs: the
-# chosen metal's prices and the exchange rates into the person's calculation
-# currency, from the start of their history to today. Each import asks only
-# for the days not stored yet. A failure is logged by the importer and the
-# evaluation discloses the gap (BR22).
+# Imports only what the same counted balances and transfers need. No
+# provider calls are made by the daily walk itself.
 class Zakat::MarketData
-  def initialize(board:, currency:, metal:, to:)
-    @board = board
-    @currency = currency
+  def initialize(wealth:, metal:)
+    @wealth = wealth
     @metal = metal
-    @to = to
   end
 
   def import!
-    from = first_date
-    return if from.nil?
+    from = @wealth.first_date
+    return unless from
 
-    MetalPrice.import_range(metal: @metal, start_date: from, end_date: @to)
-    currencies.each do |currency|
-      ExchangeRate.import_provider_rates(from: currency, to: @currency, start_date: from, end_date: @to)
+    MetalPrice.import_range(metal: @metal, start_date: from, end_date: @wealth.to)
+    # The metal quote is always in USD, even if every account is local.
+    (@wealth.currencies | [ "USD" ]).excluding(@wealth.currency).each do |currency|
+      ExchangeRate.import_provider_rates(from: currency, to: @wealth.currency, start_date: from, end_date: @wealth.to)
     rescue => e
-      Rails.logger.warn("Zakat exchange rate import failed for #{currency}/#{@currency}: #{e.message}")
+      DebugLogEntry.capture(
+        category: "exchange_rates", level: "warn", source: self.class.name, user: @wealth.board.user,
+        provider_key: ExchangeRate.provider_name, message: "Zakat exchange rate import failed (#{e.class})",
+        metadata: { from: currency, to: @wealth.currency, start_date: from.to_s, end_date: @wealth.to.to_s }
+      )
     end
   end
-
-  private
-    def account_ids
-      @board.counted.map { |entry| entry.account.id }
-    end
-
-    def first_date
-      Balance.where(account_id: account_ids).minimum(:date)
-    end
-
-    def currencies
-      held = Balance.where(account_id: account_ids).distinct.pluck(:currency)
-      ([ "USD", *held ] - [ @currency ]).uniq
-    end
 end

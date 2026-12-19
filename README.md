@@ -29,6 +29,12 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 > This repository is a community fork of the now-abandoned Maybe Finance project. <br />
 > Learn more in their [final release](https://github.com/maybe-finance/maybe/releases/tag/v0.6.0) doc.
 
+## Zakat improvements
+
+Monthly estimates now use the same calculation basis as the hawl history. Account percentages retain up to two decimal places, and Sure flags missing balances and exchange rates so members can tell when a total is unknown. The Zakat page and Reports also flag older results when the date or a member's choices change.
+
+Sure calculates the result before opening a short database transaction to save it together with its hawl history. This keeps the two in sync and prevents an older job from overwriting a newer calculation. See the [Zakat rules and regression tests](docs/zakat/RULES.md).
+
 ## Backstory
 
 The [Maybe Finance](https://github.com/maybe-finance/maybe) (archived/abandoned repo) team spent most of 2021–2022 building a full-featured personal finance and wealth management app. It even included an “Ask an Advisor” feature that connected users with a real CFP/CFA — all included with your subscription.

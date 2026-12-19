@@ -41,6 +41,35 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_equal 3, evaluation.hawls.count
   end
 
+  test "explains the saved method and percentage while newer settings are pending" do
+    setting = @user.create_zakat_setting!(enabled: true, hawl_method: "start_end")
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.update!(lines: [ evaluation.lines.first.merge("percent" => "12.55") ], as_of: Date.current,
+                       disclosures: [ { kind: "history_starts_later", account_id: accounts(:depository).id, account_name: "Savings", date: nil } ])
+    setting.update!(hawl_method: "continuous")
+
+    get zakat_path
+
+    assert_select "td", text: "Counted at 12.55%"
+    assert_select "p", text: /stays positive.*at or above nisab on the last day/
+    assert_select "p", text: /previous calculation/
+    assert_select "li", text: "Savings has no balance history."
+  end
+
+  test "flags account edits until the result has been refreshed" do
+    @user.create_zakat_setting!(enabled: true)
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.update!(as_of: Date.current, evaluated_at: 1.minute.ago)
+    @user.zakat_account_choices.create!(account: accounts(:depository), counted: false)
+
+    get zakat_path
+    assert_select "p", text: /previous calculation/
+
+    evaluation.update!(evaluated_at: Time.current)
+    get zakat_path
+    assert_select "p", text: /previous calculation/, count: 0
+  end
+
   test "recalculates on request" do
     @user.create_zakat_setting!(enabled: true)
 

@@ -2,6 +2,7 @@
 <% due = evaluation.completed_in(period) %>
 <% running = evaluation.running_hawl %>
 <div class="@container space-y-4">
+  <%= render DS::Alert.new(message: t("zakat.outdated"), variant: :warning) if evaluation.outdated? %>
   <p class="text-sm text-secondary"><%= t(".description") %></p>
 
   <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-4">
@@ -25,10 +26,11 @@
       <h3 class="text-sm font-medium text-secondary"><%= t(".current") %></h3>
       <% if running %>
         <p class="text-sm text-primary">
-          <%= t(".running", started: format_date(running.started_on), ends: format_date(running.ends_on), amount: format_money(running.zakat_amount_money)) %>
+          <%= t(".running", started: format_date(running.started_on), ends: format_date(running.ends_on),
+                date: format_date(evaluation.as_of), amount: format_money(running.zakat_amount_money)) %>
         </p>
       <% else %>
-        <p class="text-sm text-secondary"><%= t(".no_hawl") %></p>
+        <p class="text-sm text-secondary"><%= t("zakat.summary.status.#{evaluation.status}.description") %></p>
       <% end %>
     </div>
   </div>

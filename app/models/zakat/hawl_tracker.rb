@@ -37,13 +37,14 @@ class Zakat::HawlTracker
 
   # dates: every day to walk, in order. wealth and nisab: { date => BigDecimal
   # or nil }, nil meaning unknown.
-  def initialize(dates:, wealth:, nisab:, hawl_method: :continuous, year_type: :lunar, zakat_base: :end_value)
+  def initialize(dates:, wealth:, nisab:, hawl_method: :continuous, year_type: :lunar, zakat_base: :end_value, estimate_on: [])
     @dates = dates
     @wealth = wealth
     @nisab = nisab
     @hawl_method = hawl_method.to_sym
     @year_type = year_type.to_sym
     @zakat_base = zakat_base.to_sym
+    @estimates = estimate_on.index_with(nil)
 
     raise ArgumentError, "unknown hawl method #{hawl_method}" unless METHODS.include?(@hawl_method)
     raise ArgumentError, "unknown zakat base #{zakat_base}" unless BASES.include?(@zakat_base)
@@ -52,6 +53,13 @@ class Zakat::HawlTracker
 
   def hawls
     @hawls ||= walk
+  end
+
+  # What would be due if the current hawl ended on each requested day?
+  # Unknown days stay nil. A known day below nisab has a zero estimate.
+  def estimates
+    hawls
+    @estimates
   end
 
   def rate
@@ -67,6 +75,7 @@ class Zakat::HawlTracker
         held = wealth[date]
         threshold = nisab[date]
         known = !held.nil? && !threshold.nil?
+        completed_today = nil
 
         if current
           if !known
@@ -79,7 +88,8 @@ class Zakat::HawlTracker
 
           if date >= current.ends_on
             if held >= threshold
-              finished << current.complete
+              completed_today = current.complete
+              finished << completed_today
               current = nil
             else
               reason = hawl_method == :start_end ? :below_nisab_at_end : :below_nisab
@@ -94,6 +104,13 @@ class Zakat::HawlTracker
 
         if current.nil? && known && held >= threshold
           current = Running.new(date, Zakat.hawl_end(date, year_type), held, threshold)
+        end
+
+        # On a completion date the next hawl starts too. Use the one ending
+        # today, before the minimum resets for the new year.
+        if known && @estimates.key?(date)
+          period = completed_today || current
+          @estimates[date] = held >= threshold ? period.to_hawl(zakat_base: zakat_base, rate: rate).zakat_amount : 0
         end
       end
 

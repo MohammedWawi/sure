@@ -1,6 +1,7 @@
 ---
 en:
   zakat:
+    outdated: This is a previous calculation. The date or your settings have changed. Refresh shortly to check for an updated result.
     metals:
       gold: gold
       silver: silver
@@ -15,16 +16,15 @@ en:
     summary:
       status:
         hawl_running:
-          title: Zakat due when the current hawl completes
-          description:
-            one: Hawl started %{started} and completes %{ends}, in 1 day, if your wealth stays at or above nisab.
-            other: Hawl started %{started} and completes %{ends}, in %{count} days, if your wealth stays at or above nisab.
+          title: Estimated Zakat for the current hawl
+          continuous: This hawl started on %{started} and completes on %{ends} if your wealth stays at or above nisab every day.
+          start_end: This hawl started on %{started} and completes on %{ends} if your wealth stays positive and is at or above nisab on the last day.
         below_nisab:
           title: No hawl running
           description: Your zakatable wealth is below nisab. A hawl starts on the day it reaches nisab.
         missing_data:
           title: Some data is missing
-          description: Your wealth or the nisab is unknown on the latest day. See what is missing below.
+          description: Your wealth or nisab is unknown on the latest day. Check the data gaps in your Zakat details.
         no_accounts:
           title: Nothing counted yet
           description: No account counts for Zakat. Choose your accounts in Zakat settings.
@@ -40,8 +40,8 @@ en:
       title:
         one: 1 gap in your data
         other: "%{count} gaps in your data"
-      hint: Gaps are never guessed or counted as zero. A hawl can't run through them.
-      history_starts_later: "%{name} already had a balance when its history starts on %{date}, so earlier days are unknown."
+      hint: A hawl stops when wealth or nisab is unknown. Older prices and accounts with shorter histories are also listed here.
+      history_starts_later: "%{name} had a balance when its history began on %{date}. Earlier totals exclude this account."
       missing_exchange_rate: "%{name}: no exchange rate from %{date}, so those days are unknown."
       missing_exchange_rate_none: "%{name}: no exchange rate, so its days are unknown."
       missing_metal_price: "%{name} prices start on %{date}. Earlier days can't be checked against nisab."
@@ -51,13 +51,13 @@ en:
       history_starts_later_none: "%{name} has no balance history."
     months:
       title: Zakat by month
-      subtitle: An estimate of the Zakat due if a hawl completed at the end of each month. Zero when your wealth was below nisab.
+      subtitle: Each month shows the estimate at month-end or the latest calculation date. Months ending below nisab show zero.
+      minimum: Each estimate uses the lowest wealth in that hawl up to the date shown. Months ending below nisab show zero.
       table: Show the numbers
       month: Month
       wealth: Zakatable wealth
       nisab: Nisab
       zakat: Estimated Zakat
-      unknown: Unknown
     completed:
       title: Zakat due
       none: No hawl has completed yet.
@@ -102,7 +102,7 @@ en:
       no_balance: No balance
       whole: All
       shared_part: 1/%{owners}
-      counted: Counted at %{percent}%
+      counted: Counted at %{percent}
       deducted: Deducted
       not_counted: Not counted
       not_deducted: Not deducted
@@ -111,4 +111,4 @@ en:
       disclaimer: A guide for your own records, not a religious ruling. Check with a scholar if you are unsure.
     evaluations:
       create:
-        queued: Recalculating your Zakat.
+        queued: Recalculation requested. Refresh shortly to see the updated result.

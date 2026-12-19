@@ -7,9 +7,9 @@
 #   times the counted percentage of an asset, or minus a deducted liability
 #   (BR19).
 # - Each day's balance is converted at that day's rate (BR15, BR16). A day on
-#   which a counted account has a balance but no rate is unknown, not zero
-#   (BR22), and so is any day before the first balance of the account the
-#   history starts from; both are disclosed.
+#   which a counted balance or transfer has no rate is unknown (BR22).
+#   A counted account with no history leaves the total unknown. A later
+#   first balance is disclosed if the account begins with money in it.
 # - A transfer between two of their counted accounts whose two sides are
 #   dated apart leaves the money in neither account for a few days. Those
 #   days count it where it left from, so moving money between their own
@@ -27,11 +27,23 @@ class Zakat::WealthSeries
   end
 
   def first_date
-    counted.filter_map { |entry| balances_by_account[entry.account.id]&.first&.first }.min
+    @first_date ||= counted.filter_map { |entry| balances_by_account[entry.account.id]&.first&.first }.min
+  end
+
+  def counted_accounts?
+    counted.any?
+  end
+
+  # Use the same set for importing provider data and looking up daily rates.
+  def currencies
+    @currencies ||= begin
+      held = counted.flat_map { |entry| balances_by_account.fetch(entry.account.id, []).map(&:last) }
+      held | transfers.map { |first, _| first.currency }
+    end
   end
 
   def dates
-    first_date ? (first_date..to).to_a : []
+    @dates ||= first_date ? (first_date..to).to_a : []
   end
 
   # { date => BigDecimal or nil }
@@ -47,19 +59,26 @@ class Zakat::WealthSeries
   # How each of the person's accounts stands on the last day.
   def lines
     @lines ||= board.entries.map do |entry|
-      row = balances_by_account[entry.account.id]&.reverse&.find { |(date, _, _)| date <= to }
+      row = balances_by_account[entry.account.id]&.last
       balance, balance_currency = row ? row[1..2] : [ nil, entry.account.currency ]
-      rate = balance && rates.rate(balance_currency, to)
 
       Line.new(
         account_id: entry.account.id, name: entry.account.name, liability: entry.liability?,
         balance: balance, currency: balance_currency, owners: entry.owners, percent: entry.percent,
-        counted: entry.counted, amount: rate && entry.counted ? (balance * rate * entry.weight).round(4) : nil
+        counted: entry.counted, amount: contribution(entry, balance, balance_currency)
       )
     end
   end
 
   private
+    def contribution(entry, balance, balance_currency)
+      return unless entry.counted
+      return BigDecimal("0") if entry.weight.zero?
+
+      rate = balance && rates.rate(balance_currency, to)
+      (balance * rate * entry.weight).round(4) if rate
+    end
+
     def counted
       @counted ||= board.counted.reject { |entry| entry.weight.zero? }
     end
@@ -71,14 +90,13 @@ class Zakat::WealthSeries
     end
 
     def rates
-      @rates ||= Zakat::RateTable.new(
-        from: balances_by_account.values.flatten(1).map(&:last) + board.entries.map { |entry| entry.account.currency },
-        to: currency, through: to
-      )
+      @rates ||= Zakat::RateTable.new(from: currencies, to: currency, through: to)
     end
 
     def walk
       @disclosures = {}
+      missing = counted.reject { |entry| balances_by_account.key?(entry.account.id) }
+      missing.each { |entry| disclose(:history_starts_later, entry, nil) }
       return {} if first_date.nil?
 
       positions = Hash.new(-1)
@@ -86,7 +104,7 @@ class Zakat::WealthSeries
 
       dates.index_with do |date|
         total = BigDecimal("0")
-        known = true
+        known = missing.empty? && !adjustments[date].nil?
 
         counted.each do |entry|
           rows = balances_by_account[entry.account.id] || []
@@ -94,8 +112,7 @@ class Zakat::WealthSeries
           position += 1 while position + 1 < rows.size && rows[position + 1].first <= date
           positions[entry.account.id] = position
 
-          # Before its first balance an account counts as empty. That is only
-          # a gap when it opens with money already in it.
+          # A later opening balance is only a gap when it is nonzero.
           if position.negative?
             disclose(:history_starts_later, entry, rows.first.first) if rows.any? && !rows.first[1].zero?
             next
@@ -112,44 +129,56 @@ class Zakat::WealthSeries
           total += balance * rate * entry.weight
         end
 
-        known ? (total + adjustments.fetch(date, 0)).round(4) : nil
+        known ? (total + adjustments[date]).round(4) : nil
       end
     end
 
-    # { date => amount } to add back while a transfer between two counted
-    # accounts is on its way.
+    # The first entry's signed amount reverses its effect until settlement.
+    # A missing rate makes that day unknown even when other transfers have rates.
     def in_transit_adjustments
-      weights = counted.to_h { |entry| [ entry.account.id, entry.weight ] }
+      entries = counted.index_by { |entry| entry.account.id }
       adjustments = Hash.new(BigDecimal("0"))
 
-      transfers_between(weights.keys).each do |transfer|
-        out_entry = transfer.outflow_transaction.entry
-        in_entry = transfer.inflow_transaction.entry
-        next if out_entry.date == in_entry.date
-
-        # The side that moved first is the one whose money is missing.
-        first = out_entry.date < in_entry.date ? out_entry : in_entry
-        later = first == out_entry ? in_entry : out_entry
-        rate = rates.rate(first.currency, first.date)
-        next if rate.nil?
-
-        sign = first == out_entry ? 1 : -1
-        amount = first.amount.abs * rate * weights.fetch(first.account_id) * sign
-        (first.date...later.date).each { |date| adjustments[date] += amount }
+      transfers.each do |first, later|
+        entry = entries.fetch(first.account_id)
+        amount = first.amount * entry.weight
+        start = [ first.date, first_date ].max
+        finish = [ later.date, to + 1 ].min
+        (start...finish).each do |date|
+          rate = rates.rate(first.currency, date)
+          if rate.nil?
+            disclose(:missing_exchange_rate, entry, date)
+            adjustments[date] = nil
+          elsif adjustments[date]
+            adjustments[date] += amount * rate
+          end
+        end
       end
 
       adjustments
     end
 
-    def transfers_between(account_ids)
-      transaction_ids = Entry.where(account_id: account_ids, entryable_type: "Transaction").select(:entryable_id)
+    def transfers
+      return [] unless first_date
 
-      Transfer.where(outflow_transaction_id: transaction_ids, inflow_transaction_id: transaction_ids)
-        .includes(outflow_transaction: :entry, inflow_transaction: :entry)
-        .select { |transfer| account_ids.include?(transfer.outflow_transaction.entry.account_id) && account_ids.include?(transfer.inflow_transaction.entry.account_id) }
+      @transfers ||= begin
+        ids = counted.map { |entry| entry.account.id }
+        transactions = Entry.where(account_id: ids, entryable_type: "Transaction").select(:entryable_id)
+        Transfer.confirmed.where(outflow_transaction_id: transactions, inflow_transaction_id: transactions)
+          .includes(outflow_transaction: :entry, inflow_transaction: :entry).filter_map do |transfer|
+            first, later = [ transfer.outflow_transaction.entry, transfer.inflow_transaction.entry ].sort_by(&:date)
+            next if first.date == later.date || first.date > to || later.date <= first_date
+
+            [ first, later ]
+          end
+      end
     end
 
     def disclose(kind, entry, date)
-      @disclosures[[ kind, entry.account.id ]] ||= Disclosure.new(kind: kind, account_id: entry.account.id, account_name: entry.account.name, date: date)
+      key = [ kind, entry.account.id ]
+      previous = @disclosures[key]
+      return if previous && (previous.date.nil? || previous.date <= date)
+
+      @disclosures[key] = Disclosure.new(kind: kind, account_id: entry.account.id, account_name: entry.account.name, date: date)
     end
 end

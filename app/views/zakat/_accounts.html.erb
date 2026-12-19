@@ -7,20 +7,20 @@
   <%= render DS::Table.new(rows: evaluation.lines, label: t(".title", date: format_date(evaluation.as_of))) do |table| %>
     <% table.with_column(t(".account")) { |line| line["name"] } %>
     <% table.with_column(t(".balance"), numeric: true, class: "privacy-sensitive") do |line| %>
-      <%= line["balance"].present? ? format_money(Money.new(line["balance"].to_d, line["currency"])) : t(".no_balance") %>
+      <%= zakat_money(line["balance"], line["currency"], unknown: t(".no_balance")) %>
     <% end %>
     <% table.with_column(t(".part"), numeric: true) do |line| %>
       <%= line["owners"].to_i > 1 ? t(".shared_part", owners: line["owners"]) : t(".whole") %>
     <% end %>
     <% table.with_column(t(".treatment")) do |line| %>
       <% if line["counted"] %>
-        <%= line["liability"] ? t(".deducted") : t(".counted", percent: line["percent"].to_d.to_i) %>
+        <%= line["liability"] ? t(".deducted") : t(".counted", percent: zakat_percentage(line["percent"])) %>
       <% else %>
         <span class="text-secondary"><%= line["liability"] ? t(".not_deducted") : t(".not_counted") %></span>
       <% end %>
     <% end %>
     <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive") do |line| %>
-      <%= line["amount"].present? ? format_money(Money.new(line["amount"].to_d, evaluation.currency)) : "–" %>
+      <%= zakat_money(line["amount"], evaluation.currency, unknown: line["counted"] ? t("zakat.summary.unknown") : "–") %>
     <% end %>
   <% end %>
 </section>

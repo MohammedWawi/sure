@@ -100,6 +100,18 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     assert_equal BigDecimal("4000"), hawl.latest_wealth
   end
 
+  test "the completion day uses the ending hawl's minimum, then resets, and a gap stays unknown" do
+    due = START + 354
+    dates = (START..due + 2).to_a
+    wealth = carry({ START => 1_000, START + 1 => 2_000 }, dates)
+    wealth[due + 2] = nil
+    tracker = Zakat::HawlTracker.new(dates: dates, wealth: wealth, nisab: dates.index_with(NISAB),
+                                     zakat_base: :minimum, estimate_on: [ due, due + 1, due + 2 ])
+
+    assert_equal({ due => 25, due + 1 => 50, due + 2 => nil }, tracker.estimates)
+    assert_equal tracker.hawls.first.zakat_amount, tracker.estimates[due]
+  end
+
   private
     def track(wealth_changes, through:, nisab: { START => NISAB }, unknown_nisab_on: [], **options)
       dates = (START..through).to_a

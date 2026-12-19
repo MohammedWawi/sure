@@ -23,6 +23,31 @@ class ZakatEvaluation < ApplicationRecord
 
   monetize :wealth, :nisab, :price_per_gram
 
+  # Lock the member, since there may be no evaluation row yet. Jobs can
+  # overlap during imports. evaluated_at records when each one began.
+  def self.replace_for!(user, attributes:, hawls:)
+    user.with_lock do
+      result = user.zakat_evaluation || user.build_zakat_evaluation
+      if result.persisted? && (result.as_of > attributes.fetch(:as_of) || result.evaluated_at > attributes.fetch(:evaluated_at))
+        next result
+      end
+
+      result.update!(attributes)
+      result.hawls.delete_all
+      rows = hawls.each_with_index.map do |hawl, position|
+        hawl.to_h.merge(zakat_evaluation_id: result.id, position: position)
+      end
+      ZakatHawl.insert_all!(rows) if rows.any?
+      result.hawls.reset
+      result
+    end
+  end
+
+  def outdated?
+    as_of < Date.current || settings != user.zakat_setting&.snapshot ||
+      user.zakat_account_choices.where("updated_at > ?", evaluated_at).exists?
+  end
+
   def running_hawl
     hawls.find(&:running?)
   end

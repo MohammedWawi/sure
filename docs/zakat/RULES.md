@@ -17,15 +17,19 @@ setting/choice┘                                    │
 daily 04:30 ──> ZakatDailyEvaluationJob ───────────┘
                                                    v
                                     Zakat::Evaluator#evaluate!(import: true)
-                                      Zakat::MarketData   imports metal prices and exchange rates
                                       Zakat::AccountBoard which accounts count, and each one's share
+                                      Zakat::MarketData   imports prices and rates for the counted history
                                       Zakat::WealthSeries net zakatable wealth for each day
                                       Zakat::NisabSeries  nisab for each day
-                                      Zakat::HawlTracker  hawls from those two series
+                                      Zakat::Calculation  runs HawlTracker once for hawls and monthly estimates
                                                    v
-                                    ZakatEvaluation + ZakatHawl rows
-                                    read by /zakat, Settings > Zakat and Reports
+                                    ZakatEvaluation.replace_for! saves the result and ZakatHawl rows
+                                    read by /zakat and Reports
 ```
+
+Only the final write locks the member. The calculation date and job start
+time prevent older work from replacing a newer result. While the saved
+date or choices are out of date, both views label the previous calculation.
 
 The daily `MarketDataImporter` also brings in the latest gold and silver
 prices for the nisab metals that members chose.
@@ -45,8 +49,10 @@ prices for the nisab metals that members chose.
 Results are on a separate page, `/zakat`, and in a Zakat section of Reports.
 The page also charts an estimate for each of the last 12 months: the Zakat
 that would be due if a hawl completed at the month's end (zero below nisab),
-stored with the evaluation (`ZakatEvaluation#months`). Gaps in the data are
-listed in one collapsed panel.
+stored with the evaluation (`ZakatEvaluation#months`). For the minimum
+basis, each estimate uses the lowest wealth in that hawl through that day.
+On a completion day the estimate uses the hawl ending that day. Unknown
+days have no estimate. Gaps in the data are listed in one collapsed panel.
 
 ## Rules
 
@@ -71,9 +77,18 @@ listed in one collapsed panel.
 | BR17 | Each account has a Zakat treatment. | `ZakatAccountChoice` (counted, percent); without one, cash, investments and crypto count in full, cards and other liabilities are deducted, and property, vehicles, other assets and loans are left out |
 | BR18 | Non-zakatable assets are left out. | Accounts in the Not counted column, or counted at 0% |
 | BR19 | Debts are deducted as the member chooses. | The Deducted and Not deducted columns |
-| BR20 | Transfers between the member's own accounts don't change their wealth. | `Zakat::WealthSeries#in_transit_adjustments` covers the days a transfer is on its way |
+| BR20 | Transfers between the member's own accounts don't change their wealth. | `Zakat::WealthSeries#in_transit_adjustments` applies each day's rate to confirmed transfers between counted accounts until settlement |
 | BR21 | When a hawl completes, Zakat is 2.5% of net zakatable wealth (2.577% for a solar year). | `Zakat::RATES`, `ZakatSetting#rate`, `ZakatSetting#zakat_base` |
-| BR22 | Missing history is disclosed, never counted as zero. | A day without a rate or a price is unknown and stops a running hawl (`missing_data`); `history_starts_later` (an account that opens with money already in it), `missing_exchange_rate`, `missing_metal_price` and `stale_metal_price` disclosures are shown on the results page |
+| BR22 | Missing history is disclosed, never counted as zero. | A counted account with no balances makes wealth unknown. A missing rate or price also stops a running hawl (`missing_data`). Later opening balances, missing rates, missing prices and stale prices are disclosed separately. |
+
+## Regression tests
+
+Run the calculation, settings, job and page checks using Rails' test database.
+
+```sh
+bin/rails test test/models/zakat test/models/zakat_setting_test.rb test/models/family/zakat_evaluable_test.rb test/controllers/zakat_controller_test.rb test/controllers/settings/zakat*_test.rb test/jobs/zakat*_test.rb
+bin/rails test test/controllers/reports_controller_test.rb -n /Zakat/
+```
 
 ## Prices
 

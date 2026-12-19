@@ -2506,6 +2506,19 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the Zakat report distinguishes missing data from being below nisab" do
+    @user.create_zakat_setting!(enabled: true)
+    @user.create_zakat_evaluation!(status: "missing_data", as_of: Date.yesterday, currency: "USD",
+                                  settings: @user.zakat_setting.snapshot, evaluated_at: 1.day.ago)
+
+    get reports_path
+
+    assert_select "[data-section-key=zakat]" do
+      assert_select "p", text: I18n.t("zakat.summary.status.missing_data.description")
+      assert_select "p", text: /previous calculation/
+    end
+  end
+
   test "leaves Zakat out of the report for a member who has it off" do
     get reports_path
 

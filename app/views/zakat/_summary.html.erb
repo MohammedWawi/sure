@@ -7,7 +7,7 @@
       <% if hawl %>
         <p class="text-2xl lg:text-3xl font-medium text-primary privacy-sensitive"><%= format_money(hawl.zakat_amount_money) %></p>
         <p class="text-sm text-secondary">
-          <%= t(".status.hawl_running.description", started: format_date(hawl.started_on), ends: format_date(hawl.ends_on), count: hawl.days_left) %>
+          <%= t(".status.hawl_running.#{evaluation.setting(:hawl_method)}", started: format_date(hawl.started_on), ends: format_date(hawl.ends_on)) %>
         </p>
       <% else %>
         <p class="text-sm text-secondary"><%= t(".status.#{evaluation.status}.description") %></p>

@@ -19,11 +19,15 @@ class Settings::ZakatAccountsControllerTest < ActionDispatch::IntegrationTest
   test "counts part of an asset that is not counted by default" do
     account = accounts(:property)
 
-    patch settings_zakat_account_path(account), params: { zakat_account_choice: { counted: "true", percent: "40" } }
+    patch settings_zakat_account_path(account), params: { zakat_account_choice: { counted: "true", percent: "12.55" } }
 
     choice = @user.zakat_account_choices.find_by!(account: account)
     assert choice.counted
-    assert_equal BigDecimal("40"), choice.percent
+    assert_equal BigDecimal("12.55"), choice.percent
+
+    get settings_zakat_path
+    input_id = ActionView::RecordIdentifier.dom_id(account, :zakat_percent)
+    assert_select "input##{input_id}[value='12.55'][step='0.01']"
   end
 
   test "a percentage outside 0 to 100 is refused" do

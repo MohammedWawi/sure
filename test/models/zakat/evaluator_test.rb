@@ -117,6 +117,98 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert_equal BigDecimal("4000"), BigDecimal(months.last["wealth"])
   end
 
+  test "a counted account with no history is missing data, even beside a funded account" do
+    savings = zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    savings.balances.delete_all
+
+    assert_equal "missing_data", evaluate(@start).status
+    zakat_account("Checking", owner: @josh, balances: { @start => 2_000 })
+    result = evaluate(@start)
+
+    assert_nil result.wealth
+    assert_empty result.hawls
+    assert_equal "Savings", result.disclosures.sole["account_name"]
+  end
+
+  test "reports both a late metal price and the missing conversion once prices start" do
+    @josh.zakat_setting.update!(currency: "EUR")
+    zakat_account("Savings", owner: @josh, currency: "EUR", balances: { @start - 1 => 1_000 })
+
+    result = evaluate(@start)
+
+    assert_nil result.nisab
+    assert_equal %w[missing_exchange_rate missing_metal_price], result.disclosures.pluck("kind").sort
+  end
+
+  test "monthly estimates use the hawl minimum known at that date and reset after a break" do
+    @josh.zakat_setting.update!(zakat_base: "minimum")
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000, @start + 1 => 2_000, @start + 31 => 500, @start + 32 => 3_000 })
+
+    assert_equal [ 25, 75 ], evaluate(@start + 32).months.map { |month| month["zakat"].to_d }
+  end
+
+  test "an earlier evaluation cannot replace a newer result and its hawls" do
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000, @start + 1 => 500 })
+    latest = evaluate(@start + 1)
+    evaluate(@start)
+
+    assert_equal @start + 1, latest.reload.as_of
+    assert_equal "broken", latest.hawls.sole.status
+  end
+
+  test "a failed hawl write rolls back the whole replacement" do
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000, @start + 1 => 500 })
+    previous = evaluate(@start)
+    ZakatHawl.expects(:insert_all!).raises(ActiveRecord::StatementInvalid)
+
+    assert_raises(ActiveRecord::StatementInvalid) { evaluate(@start + 1) }
+    assert_equal @start, previous.reload.as_of
+    assert_equal "running", previous.hawls.sole.status
+  end
+
+  test "a same-day job that finishes late cannot publish its old settings" do
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    importer = Object.new
+    newer_job = lambda do
+      ZakatSetting.find_by!(user: @josh).update!(year_type: "solar")
+      Zakat::Evaluator.new(User.find(@josh.id), as_of: @start).evaluate!
+    end
+    importer.define_singleton_method(:import!) { newer_job.call }
+    Zakat::MarketData.expects(:new).returns(importer)
+
+    Zakat::Evaluator.new(@josh, as_of: @start).evaluate!(import: true)
+
+    result = @josh.reload.zakat_evaluation
+    assert_equal "solar", result.setting(:year_type)
+    assert_equal @start + 1.year, result.hawls.sole.ends_on
+  end
+
+  test "a fractional choice applies only to the member's share and disappears with the account" do
+    joint = zakat_account("Joint", owner: @josh, balances: { @start => 20_000 })
+    joint.share_with!(users(:ann), permission: "full_control", include_in_finances: true)
+    @josh.zakat_account_choices.create!(account: joint, counted: true, percent: "12.55")
+
+    assert_equal 1_255, evaluate(@start).wealth
+    joint.destroy!
+    result = evaluate(@start)
+
+    assert_equal "no_accounts", result.status
+    assert_empty result.lines
+    assert_empty result.hawls
+  end
+
+  test "an exchange rate import failure leaves a visible gap and a support log" do
+    zakat_account("Savings", owner: @josh, currency: "EUR", balances: { @start => 1_000 })
+    MetalPrice.stubs(:import_range)
+    ExchangeRate.expects(:import_provider_rates).raises(Timeout::Error)
+
+    result = Zakat::Evaluator.new(@josh, as_of: @start).evaluate!(import: true)
+
+    assert_equal "missing_data", result.status
+    assert_equal "missing_exchange_rate", result.disclosures.sole["kind"]
+    assert DebugLogEntry.exists?(source: "Zakat::MarketData", family: zakat_family, level: "warn")
+  end
+
   private
     def evaluate(as_of)
       Zakat::Evaluator.new(@josh, as_of: as_of).evaluate!

@@ -4,7 +4,7 @@ class ReportsController < ApplicationController
   SIGN_AGNOSTIC_EXPENSE_KINDS = %w[loan_payment investment_contribution].freeze
 
   # Bump when the body's markup changes, so a deploy never serves the old one.
-  REPORT_BODY_CACHE_VERSION = 7
+  REPORT_BODY_CACHE_VERSION = 8
   # Every parameter the body is built from, as a background rebuild repeats
   # it and as part of the cache key: the period, the tag and entry filters,
   # the breakdown's sort and the trend chart's selection.
@@ -328,7 +328,7 @@ class ReportsController < ApplicationController
     # collapse state are left out: they are applied when the page is served.
     def report_member_version
       user = Current.user
-      [ user.reports_biggest_expenses_limit, user.preview_features_enabled?, user.role, user.zakat_enabled? ].join(",")
+      [ user.reports_biggest_expenses_limit, user.preview_features_enabled?, user.role, user.zakat_enabled?, zakat_evaluation&.outdated? ].join(",")
     end
 
     # The member's own stored Zakat result, shown only while Zakat is on.
