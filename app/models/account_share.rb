@@ -17,6 +17,19 @@ class AccountShare < ApplicationRecord
   validate :cannot_share_with_owner
   validate :user_in_same_family
 
+  # A change in the denominator affects the other holders too. Account
+  # deletion already refreshes the family through its post-sync hook.
+  after_commit :refresh_zakat, if: -> { destroyed? || previously_new_record? || saved_change_to_include_in_finances? }
+
+  # Default sharing uses insert_all, which skips model callbacks.
+  def self.insert_default_shares(records, family:)
+    return if records.empty?
+
+    inserted = insert_all(records, unique_by: %i[account_id user_id], returning: %w[id])
+    ActiveRecord.after_all_transactions_commit { family.evaluate_zakat_later } if inserted.any?
+    inserted
+  end
+
   scope :with_permission, ->(permission) { where(permission: permission) }
 
   def full_control?
@@ -40,6 +53,12 @@ class AccountShare < ApplicationRecord
   end
 
   private
+
+    def refresh_zakat
+      return if destroyed_by_association&.active_record == Account
+
+      account&.family&.evaluate_zakat_later
+    end
 
     def cannot_share_with_owner
       if account && user && account.owner_id == user_id

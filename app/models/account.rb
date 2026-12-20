@@ -1036,7 +1036,7 @@ class Account < ApplicationRecord
         include_in_finances: true, created_at: Time.current, updated_at: Time.current }
     end
 
-    AccountShare.insert_all(records, unique_by: %i[account_id user_id]) if records.any?
+    AccountShare.insert_default_shares(records, family: family)
   end
 
   private

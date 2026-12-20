@@ -105,6 +105,29 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     Zakat::Evaluator.new(@josh, as_of: @day + 3).evaluate!(import: true)
   end
 
+  test "a card payment credited before the bank debit does not create a day above nisab" do
+    bank = zakat_account("Bank", owner: @josh, balances: { @day => 1_000, @day + 2 => 900 })
+    card = zakat_account("Card", owner: @josh, type: CreditCard, balances: { @day => 200, @day + 1 => 100 })
+    transfer_between(bank, card, 100, sent_on: @day + 2, arrived_on: @day + 1)
+
+    assert_equal [ 800, 800, 800 ], series(to: @day + 2).net.values
+  end
+
+  test "a card credit on the completion day cannot inflate the completed estimate" do
+    due = @day + Zakat::LUNAR_YEAR_DAYS
+    bank = zakat_account("Bank", owner: @josh, balances: { @day => 1_200, due + 1 => 1_100 })
+    card = zakat_account("Card", owner: @josh, type: CreditCard, balances: { @day => 200, due => 100 })
+    transfer_between(bank, card, 100, sent_on: due + 1, arrived_on: due)
+    wealth = series(to: due + 1)
+
+    Zakat::HawlTracker::METHODS.each do |method|
+      tracker = Zakat::HawlTracker.new(dates: wealth.dates, wealth: wealth.net, nisab: wealth.dates.index_with(850), hawl_method: method)
+      completed, running = tracker.hawls
+      assert_equal 25, completed.zakat_amount
+      assert_equal due, running.started_on
+    end
+  end
+
   test "a pending transfer suggestion cannot change wealth" do
     from = zakat_account("Checking", owner: @josh, balances: { @day => 900 })
     to = zakat_account("Savings", owner: @josh, balances: { @day => 0 })

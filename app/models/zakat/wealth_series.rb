@@ -141,7 +141,8 @@ class Zakat::WealthSeries
       end
     end
 
-    # The first entry's signed amount reverses its effect until settlement.
+    # Entry amounts already use the same inflow/outflow signs for cash and
+    # debt. A credit to a card reduces debt, so subtract it until settlement.
     # A missing rate makes that day unknown even when other transfers have rates.
     def in_transit_adjustments
       entries = counted.index_by { |entry| entry.account.id }
@@ -149,7 +150,7 @@ class Zakat::WealthSeries
 
       transfers.each do |first, later|
         entry = entries.fetch(first.account_id)
-        amount = first.amount * entry.weight
+        amount = first.amount * entry.weight.abs
         start = [ first.date, first_date ].max
         finish = [ later.date, to + 1 ].min
         (start...finish).each do |date|
