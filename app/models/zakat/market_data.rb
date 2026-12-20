@@ -35,6 +35,6 @@ class Zakat::MarketData
     # historical import or carry an older close across missing sessions.
     def previous_close_covers_history?(from)
       prices = MetalPrice.for_metal(@metal).where(currency: "USD")
-      prices.exists?(date: @wealth.to.prev_weekday) && prices.exists?(date: ..from)
+      prices.exists?(date: @wealth.to.prev_weekday) && prices.exists?(date: (from - MetalPrice::MAX_CARRY_DAYS)..from)
     end
 end

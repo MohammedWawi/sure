@@ -11,6 +11,28 @@ class ZakatEvaluationJobTest < ActiveJob::TestCase
     ZakatEvaluationJob.perform_now(user)
   end
 
+  test "a background refresh completes the hawl on the family's local date after midnight" do
+    user = users(:josh)
+    user.family.update!(timezone: "Asia/Hebron")
+    enable_zakat(user)
+    due = Date.new(2026, 1, 4)
+    first = due - Zakat::LUNAR_YEAR_DAYS
+    zakat_account("Cash", owner: user, balances: { first => 1_000 })
+    metal_prices("gold", (first..due).step(7).index_with(10))
+    MetalPrice.expects(:import_range).with(metal: "gold", start_date: first, end_date: due)
+
+    Time.use_zone("UTC") do
+      travel_to Time.utc(2026, 1, 3, 23, 30) do
+        ZakatEvaluationJob.perform_now(user)
+        result = user.reload.zakat_evaluation
+        assert_equal due, result.as_of
+        assert_equal due, result.completed_hawls.sole.ends_on
+        assert_equal due, result.running_hawl.started_on
+        refute result.outdated?
+      end
+    end
+  end
+
   test "does nothing once Zakat is turned off" do
     user = users(:josh)
     Zakat::Evaluator.expects(:new).never

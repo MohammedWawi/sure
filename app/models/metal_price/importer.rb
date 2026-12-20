@@ -1,8 +1,7 @@
 # Fills the stored prices of one metal over a date range from the provider.
 #
-# Only the days before the earliest stored price and after the latest one are
-# asked for, so the daily run and each evaluation fetch at most a few days.
-# The days between two stored prices are market holidays, not gaps to fill.
+# Fetch missing edges and gaps too long to cover with a previous close.
+# A new series needs a lookback for weekends and market holidays.
 # Nothing older than the provider keeps is asked for; those days stay
 # without a price and are disclosed.
 # A failed request is logged and imports nothing. Callers can distinguish
@@ -14,7 +13,7 @@ class MetalPrice::Importer
     @metal = metal.to_s
     @end_date = end_date.to_date
     @provider = provider
-    @start_date = [ [ start_date.to_date, earliest_available ].compact.max, @end_date ].min
+    @start_date = start_date.to_date
   end
 
   # The number of prices stored.
@@ -35,17 +34,21 @@ class MetalPrice::Importer
     end
 
     def ranges_to_fetch
-      stored = MetalPrice.for_metal(metal).where(currency: "USD")
-      earliest = stored.minimum(:date)
-      latest = stored.maximum(:date)
-      return [ start_date..end_date ] if earliest.nil?
+      first = [ start_date - MetalPrice::MAX_CARRY_DAYS, earliest_available ].compact.max
+      last = end_date.on_weekend? ? end_date.prev_weekday : end_date
+      return [] if first > last
+
+      dates = MetalPrice.for_metal(metal).where(currency: "USD", date: first..last).order(:date).pluck(:date)
+      return [ first..last ] if dates.empty?
 
       ranges = []
-      ranges << (start_date..(earliest - 1)) if start_date < earliest
-      # Daily futures bars have no weekend close. Once Friday is stored,
-      # changing a hawl date over the weekend needs no new quote.
-      last_session = end_date.on_weekend? ? end_date.prev_weekday : end_date
-      ranges << ((latest + 1)..last_session) if last_session > latest
+      ranges << (first..dates.first.prev_weekday) if dates.first > start_date && first <= dates.first.prev_weekday
+      dates.each_cons(2) do |before, after|
+        if after - before > MetalPrice::MAX_CARRY_DAYS + 1
+          ranges << (before.next_weekday..after.prev_weekday)
+        end
+      end
+      ranges << (dates.last.next_weekday..last) if dates.last < last
       ranges
     end
 

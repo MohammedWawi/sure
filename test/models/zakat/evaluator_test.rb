@@ -14,6 +14,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
   test "stores every hawl with its dates, thresholds and Zakat, traceable to the history" do
     zakat_account("Checking", owner: @josh, balances: { @start => 1_000, @start + 100 => 800, @start + 101 => 2_000 })
     as_of = @start + 101 + 354 + 10
+    weekly_closes(through: as_of)
 
     evaluation = evaluate(as_of)
 
@@ -36,7 +37,24 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert_equal "gold", evaluation.setting(:nisab_metal)
   end
 
+  test "a positive dip preserves only a start-end hawl and its estimate agrees with the chart" do
+    zakat_account("Cash", owner: @josh, balances: { @start => 1_000, @start + 1 => 800, @start + 2 => 900 })
+    assert_nil evaluate(@start + 1).running_hawl
+
+    @josh.zakat_setting.update!(hawl_method: "start_end", hawl_start_on: @start)
+    dip = evaluate(@start + 1)
+    assert_equal @start, dip.running_hawl.started_on
+    assert_equal 0, dip.running_hawl.zakat_amount
+    assert_equal 0, dip.months.last.fetch("zakat").to_d
+    recovered = evaluate(@start + 2)
+    assert_equal @start, recovered.running_hawl.started_on
+    assert_equal 22.5, recovered.running_hawl.zakat_amount
+    @josh.zakat_setting.update!(hawl_method: "continuous")
+    assert_equal @start + 2, evaluate(@start + 2).running_hawl.started_on
+  end
+
   test "below nisab, no hawl runs" do
+    weekly_closes(through: @start + 30)
     zakat_account("Checking", owner: @josh, balances: { @start => 100 })
 
     assert_equal "below_nisab", evaluate(@start + 30).status
@@ -53,7 +71,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
 
   test "a missing metal price is disclosed and stops the hawl from starting before it" do
     MetalPrice.delete_all
-    metal_prices("gold", @start + 20 => 10)
+    metal_prices("gold", @start + 20 => 10, @start + 27 => 10)
     zakat_account("Checking", owner: @josh, balances: { @start => 2_000 })
 
     evaluation = evaluate(@start + 30)
@@ -66,6 +84,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
   test "the silver nisab and a solar year follow the person's settings" do
     @josh.zakat_setting.update!(nisab_metal: "silver", year_type: "solar")
     metal_prices("silver", @start => 1)
+    weekly_closes(through: @start + 1.year, metal: "silver", price: 1)
     zakat_account("Checking", owner: @josh, balances: { @start => 1_000 })
 
     evaluation = evaluate(@start + 1.year)
@@ -107,6 +126,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
   end
 
   test "estimates the Zakat for each of the last 12 months, as if a hawl completed at its end" do
+    weekly_closes(through: Date.new(2025, 3, 20))
     zakat_account("Checking", owner: @josh, balances: { @start => 1_000, Date.new(2025, 2, 10) => 500, Date.new(2025, 3, 5) => 4_000 })
 
     months = evaluate(Date.new(2025, 3, 20)).months
@@ -160,6 +180,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
   end
 
   test "monthly estimates use the hawl minimum known at that date and reset after a break" do
+    weekly_closes(through: @start + 32)
     @josh.zakat_setting.update!(zakat_base: "minimum")
     zakat_account("Checking", owner: @josh, balances: { @start => 1_000, @start + 1 => 2_000, @start + 31 => 500, @start + 32 => 3_000 })
 
@@ -228,6 +249,52 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert DebugLogEntry.exists?(source: "Zakat::MarketData", family: zakat_family, level: "warn")
   end
 
+  test "a first Saturday import includes the preceding close and never uses a future price" do
+    saturday = Date.new(2025, 1, 4)
+    @josh.zakat_setting.update!(nisab_metal: "silver", hawl_start_on: saturday)
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    friday = saturday - 1
+    price = Provider::MetalPriceConcept::Price.new(metal: "silver", date: friday, price_per_gram: 1, currency: "USD")
+    provider = Provider::YahooFinance.new
+    MetalPrice.stubs(:provider).returns(provider)
+    provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: saturday - 7, end_date: friday)
+      .returns(Provider::Response.new(success?: true, data: [ price ], error: nil))
+
+    result = Zakat::Evaluator.new(@josh, as_of: saturday).evaluate!(import: true)
+    assert_equal friday, result.metal_price_on
+    assert_equal saturday, result.running_hawl.started_on
+    assert_equal 595, result.nisab
+  end
+
+  test "an empty response and no price on or before the date leave eligibility unknown" do
+    @josh.zakat_setting.update!(nisab_metal: "silver")
+    metal_prices("silver", @start + 1 => 1)
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    provider = Provider::YahooFinance.new
+    MetalPrice.stubs(:provider).returns(provider)
+    provider.expects(:fetch_metal_prices).returns(Provider::Response.new(success?: true, data: [], error: nil))
+
+    result = Zakat::Evaluator.new(@josh, as_of: @start).evaluate!(import: true)
+    assert_equal "missing_data", result.status
+    assert_nil result.nisab
+    assert_nil result.months.last.fetch("zakat")
+    assert_empty result.hawls
+    assert_equal "missing_metal_price", result.disclosures.sole["kind"]
+  end
+
+  test "a week without a fresh price cannot silently sustain a hawl indefinitely" do
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    metal_prices("gold", @start + 9 => 10)
+    assert_equal 850, evaluate(@start + 7).nisab
+    unknown = evaluate(@start + 8)
+    assert_nil unknown.nisab
+    assert_nil unknown.metal_price_on
+    assert_equal "missing_data", unknown.hawls.sole.stop_reason
+    resumed = evaluate(@start + 9)
+    assert_equal @start + 9, resumed.running_hawl.started_on
+    assert_includes resumed.disclosures.pluck("kind"), "metal_price_gap"
+  end
+
   test "changing hawl dates on a weekend reuses Friday's close without calling Yahoo" do
     friday = Date.new(2025, 1, 3)
     metal_prices("gold", friday => 11)
@@ -277,6 +344,7 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     @josh.zakat_setting.update!(zakat_base: "minimum")
     zakat_account("Savings", owner: @josh, balances: { @start => 1_000, @start + 365 => 2_000 })
     chosen = @start + 375
+    weekly_closes(through: chosen + 1)
     original = evaluate(chosen + 1)
     assert_equal 1, original.completed_hawls.size
 
@@ -315,6 +383,10 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
   end
 
   private
+    def weekly_closes(through:, metal: "gold", price: 10)
+      metal_prices(metal, ((@start + 7)..through).step(7).index_with(price))
+    end
+
     def evaluate(as_of)
       Zakat::Evaluator.new(@josh, as_of: as_of).evaluate!
     end

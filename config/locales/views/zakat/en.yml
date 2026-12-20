@@ -21,6 +21,7 @@ en:
       calculating_description: Your estimate will appear here automatically.
       turn_on: Turn on Zakat to see your results.
     current:
+      below_nisab: Your wealth is below nisab, so the estimate is zero if the hawl ends on this date. Tracking continues while your wealth stays positive. You must reach nisab again by the last day.
       started: Hawl started
       ends: Expected completion
       end_value: "%{rate} of %{base} at the calculation date"
@@ -32,7 +33,7 @@ en:
       first: First eligible day
     summary:
       start:
-        change: Change start
+        change: Hawl settings
         missing_data: Sure could not verify your wealth or nisab on %{date}. Tracking starts when available balances first reach a known nisab.
         below_nisab: Your wealth was below nisab on %{date}. Tracking starts on the next day your wealth reaches nisab.
       status:
@@ -54,6 +55,8 @@ en:
         other: "%{count} days left"
       wealth: Net zakatable wealth
       nisab: Nisab · %{metal}
+      at_nisab_html: "If your hawl ends at this nisab, estimated Zakat is %{amount}."
+      at_nisab_minimum_html: "If your hawl ends at this nisab, estimated Zakat is %{amount} using your lowest balance so far."
       price_per_gram: "%{price} per gram"
       quote_html: "· Quote from %{date}"
       unknown: Unknown
@@ -70,6 +73,7 @@ en:
       missing_exchange_rate_none: "%{name}: no exchange rate, so its days are unknown."
       missing_metal_price: "%{name} prices start on %{date}. Earlier days can't be checked against nisab."
       missing_metal_price_none: "No %{name} price yet. Nisab can't be checked until one arrives."
+      metal_price_gap: "No %{name} quote within the previous seven days on %{date}. Sure cannot verify nisab until the next available quote."
       stale_metal_price: "The latest %{name} price is from %{date}."
       stale_metal_price_none: "The %{name} price is out of date."
       history_starts_later_none: "%{name} has no balance history."
@@ -123,6 +127,11 @@ en:
       part: Your part
       treatment: Treatment
       amount: Counted
+      net_balance:
+        one: Net balance · 1 account
+        other: Net balance · %{count} accounts
+      known_net_balance: Known net balance · %{known} of %{total}
+      currency_total: "%{amount} %{currency}"
       no_balance: No balance
       whole: All
       shared_part: 1/%{owners}

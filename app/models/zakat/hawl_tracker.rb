@@ -84,7 +84,7 @@ class Zakat::HawlTracker
             next
           end
 
-          current.observe(date, held)
+          current.observe(date, held, threshold)
 
           if date >= current.ends_on
             if held >= threshold
@@ -110,7 +110,7 @@ class Zakat::HawlTracker
         # today, before the minimum resets for the new year.
         if known && @estimates.key?(date)
           period = completed_today || current
-          @estimates[date] = held >= threshold ? period.to_hawl(zakat_base: zakat_base, rate: rate).zakat_amount : 0
+          @estimates[date] = period ? period.to_hawl(zakat_base: zakat_base, rate: rate).zakat_amount : 0
         end
       end
 
@@ -134,14 +134,16 @@ class Zakat::HawlTracker
         @ends_on = ends_on
         @start_wealth = held
         @start_nisab = threshold
+        @latest_nisab = threshold
         @minimum_wealth = held
         @minimum_on = date
         @latest_wealth = held
         @status = :running
       end
 
-      def observe(date, held)
+      def observe(date, held, threshold)
         @latest_wealth = held
+        @latest_nisab = threshold
         return unless held < @minimum_wealth
 
         @minimum_wealth = held
@@ -165,12 +167,14 @@ class Zakat::HawlTracker
       def to_hawl(zakat_base:, rate:)
         base = zakat_base == :minimum ? @minimum_wealth : @latest_wealth
         base = [ base, BigDecimal("0") ].max
+        # A start/end hawl can survive a dip, but could not complete today.
+        amount = @latest_wealth >= @latest_nisab ? (base * rate).round(4) : 0
 
         Zakat::HawlTracker::Hawl.new(
           status: @status, started_on: @started_on, ends_on: @ends_on, stopped_on: @stopped_on, stop_reason: @stop_reason,
           start_wealth: @start_wealth, start_nisab: @start_nisab, stop_wealth: @stop_wealth, stop_nisab: @stop_nisab,
           minimum_wealth: @minimum_wealth, minimum_on: @minimum_on, latest_wealth: @latest_wealth,
-          base: base, rate: rate, zakat_amount: (base * rate).round(4)
+          base: base, rate: rate, zakat_amount: amount
         )
       end
     end

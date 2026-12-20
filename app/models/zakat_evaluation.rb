@@ -45,12 +45,34 @@ class ZakatEvaluation < ApplicationRecord
 
   def outdated?
     # The saved quote is a calculation input, independent of member preferences.
-    as_of < Date.current || settings.except("metal_price_on") != user.zakat_setting&.snapshot ||
+    as_of < user.family.local_date || settings.except("metal_price_on") != user.zakat_setting&.snapshot ||
       user.zakat_account_choices.where("updated_at > ?", evaluated_at).exists?
   end
 
   def running_hawl
     hawls.find(&:running?)
+  end
+
+  def running_below_nisab?
+    running_hawl.present? && wealth.present? && nisab.present? && wealth < nisab
+  end
+
+  def current_estimate_money
+    # Older saved results can still contain a projection during a dip.
+    running_below_nisab? ? Money.new(0, currency) : running_hawl&.zakat_amount_money
+  end
+
+  # A hypothetical finish at the saved threshold never changes the actual estimate.
+  def estimate_at_nisab_money
+    return unless setting(:hawl_method) == "start_end" && wealth && nisab && wealth < nisab
+    return unless setting(:rate).present?
+
+    base = uses_running_minimum? ? running_hawl.minimum_wealth : nisab
+    Money.new((base * setting(:rate).to_d).round(4), currency)
+  end
+
+  def uses_running_minimum?
+    setting(:zakat_base) == "minimum" && running_hawl.present?
   end
 
   def metal_price_on
@@ -85,5 +107,16 @@ class ZakatEvaluation < ApplicationRecord
 
   def setting(key)
     settings[key.to_s]
+  end
+
+  # The balance column shows whole accounts in their own currencies, before
+  # ownership shares, exclusions and Zakat percentages. Debts reduce the net.
+  def net_balances_by_currency
+    lines.each_with_object(Hash.new(0)) do |line, totals|
+      next if line["balance"].blank?
+
+      balance = line["balance"].to_d
+      totals[line.fetch("currency")] += line["liability"] ? -balance : balance
+    end
   end
 end

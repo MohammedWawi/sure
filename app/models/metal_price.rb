@@ -3,6 +3,7 @@
 # nobody enters these by hand.
 class MetalPrice < ApplicationRecord
   METALS = %w[gold silver].freeze
+  MAX_CARRY_DAYS = 7
 
   validates :metal, inclusion: { in: METALS }
   validates :date, :currency, presence: true

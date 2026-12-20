@@ -1,13 +1,9 @@
 # The nisab on every day (BR3, BR8): the weight of the chosen metal times
 # that day's price per gram from the provider, converted from US dollars at
 # that day's rate (BR16). Markets close on weekends and holidays, so a price
-# carries forward to the next one. Before the first stored price, or with no
+# carries forward for up to a week. With no usable quote or conversion
 # rate into the calculation currency, the nisab is unknown (BR22).
 class Zakat::NisabSeries
-  # A price this many days old on the last day is disclosed as stale: the
-  # provider has not answered for a while.
-  STALE_AFTER_DAYS = 7
-
   Disclosure = Zakat::WealthSeries::Disclosure
 
   attr_reader :metal, :grams, :currency, :from, :to
@@ -36,6 +32,11 @@ class Zakat::NisabSeries
         position += 1 while position + 1 < known_dates.size && known_dates[position + 1] <= date
         next nil if position.negative?
 
+        if date - known_dates[position] > MetalPrice::MAX_CARRY_DAYS
+          @first_expired_on ||= date
+          next nil
+        end
+
         rate = rates.rate("USD", date)
         rate && (prices[known_dates[position]] * rate)
       end
@@ -47,13 +48,14 @@ class Zakat::NisabSeries
   end
 
   def disclosures
+    price_per_gram
     list = []
     first_price = prices.keys.first
     if first_price.nil? || first_price > from
       list << Disclosure.new(kind: :missing_metal_price, account_id: nil, account_name: metal, date: first_price)
     end
 
-    # Once a metal price exists, only a missing USD conversion can leave it unknown.
+    # On the first usable quote date only the conversion can be missing.
     if first_price
       date = [ from, first_price ].max
       if price_per_gram[date].nil?
@@ -61,9 +63,11 @@ class Zakat::NisabSeries
       end
     end
 
-    latest = prices.keys.last
-    if latest && (@used_previous_close || (to - latest).to_i > STALE_AFTER_DAYS)
-      list << Disclosure.new(kind: :stale_metal_price, account_id: nil, account_name: metal, date: latest)
+    if @first_expired_on
+      list << Disclosure.new(kind: :metal_price_gap, account_id: nil, account_name: metal, date: @first_expired_on)
+    end
+    if @used_previous_close && metal_price_on
+      list << Disclosure.new(kind: :stale_metal_price, account_id: nil, account_name: metal, date: metal_price_on)
     end
     list
   end
@@ -71,6 +75,7 @@ class Zakat::NisabSeries
   private
     def prices
       @prices ||= MetalPrice.series(metal: metal, from: from, to: to)
+        .reject { |date, _| date < from - MetalPrice::MAX_CARRY_DAYS }
     end
 
     def rates

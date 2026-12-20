@@ -8,7 +8,7 @@ class MetalPrice::ImporterTest < ActiveSupport::TestCase
   end
 
   test "stores the provider's prices per gram" do
-    @provider.expects(:fetch_metal_prices).with(metal: "gold", start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 1, 2))
+    @provider.expects(:fetch_metal_prices).with(metal: "gold", start_date: Date.new(2025, 12, 25), end_date: Date.new(2026, 1, 2))
       .returns(provider_success_response([ price("gold", Date.new(2026, 1, 1), 100), price("gold", Date.new(2026, 1, 2), 101) ]))
 
     assert_equal 2, import("gold", Date.new(2026, 1, 1), Date.new(2026, 1, 2))
@@ -16,11 +16,12 @@ class MetalPrice::ImporterTest < ActiveSupport::TestCase
                  MetalPrice.series(metal: :gold, from: Date.new(2026, 1, 1), to: Date.new(2026, 1, 2)))
   end
 
-  test "asks only for the days before and after what is stored" do
+  test "fills missing edges and gaps too long to carry forward" do
     MetalPrice.create!(metal: "silver", date: Date.new(2026, 1, 10), price_per_gram: 1)
     MetalPrice.create!(metal: "silver", date: Date.new(2026, 1, 20), price_per_gram: 1)
 
-    @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2026, 1, 1), end_date: Date.new(2026, 1, 9)).returns(provider_success_response([]))
+    @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2025, 12, 25), end_date: Date.new(2026, 1, 9)).returns(provider_success_response([]))
+    @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2026, 1, 12), end_date: Date.new(2026, 1, 19)).returns(provider_success_response([]))
     # The range ends on Sunday the 25th. Friday the 23rd is the last daily close.
     @provider.expects(:fetch_metal_prices).with(metal: "silver", start_date: Date.new(2026, 1, 21), end_date: Date.new(2026, 1, 23)).returns(provider_success_response([]))
 
@@ -30,11 +31,18 @@ class MetalPrice::ImporterTest < ActiveSupport::TestCase
   test "asks no further back than the provider keeps history" do
     travel_to Date.new(2026, 12, 5) do
       @provider.stubs(:max_history_days).returns(30)
-      @provider.expects(:fetch_metal_prices).with(metal: "gold", start_date: Date.new(2026, 11, 6), end_date: Date.new(2026, 12, 5))
+      @provider.expects(:fetch_metal_prices).with(metal: "gold", start_date: Date.new(2026, 11, 6), end_date: Date.new(2026, 12, 4))
         .returns(provider_success_response([]))
 
       import("gold", Date.new(2011, 1, 6), Date.new(2026, 12, 5))
     end
+  end
+
+  test "a cached close on the start date avoids any extra lookback" do
+    friday = Date.new(2026, 1, 2)
+    MetalPrice.create!(metal: "gold", date: friday, price_per_gram: 50)
+    @provider.expects(:fetch_metal_prices).never
+    assert_equal 0, import("gold", friday, friday + 2)
   end
 
   test "a provider failure stores nothing and is logged for support" do
