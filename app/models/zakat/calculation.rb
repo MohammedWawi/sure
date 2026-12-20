@@ -12,7 +12,11 @@ class Zakat::Calculation
     {
       status: status, as_of: as_of, currency: wealth.currency,
       wealth: wealth.net[as_of], nisab: nisab.nisab[as_of], price_per_gram: nisab.price_per_gram[as_of],
-      settings: setting.snapshot.merge("metal_price_on" => nisab.metal_price_on&.iso8601).compact,
+      settings: setting.snapshot.merge(
+        "metal_price_on" => nisab.metal_price_on&.iso8601,
+        "transfer_adjustment" => wealth.transfer_adjustment,
+        "historical_account_ids" => wealth.historical_account_ids.presence
+      ).compact,
       lines: wealth.lines.map(&:to_h),
       disclosures: disclosures, months: months
     }

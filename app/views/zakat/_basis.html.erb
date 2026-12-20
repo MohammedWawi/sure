@@ -3,7 +3,7 @@
   <h2 id="zakat-basis-title" class="text-sm font-medium text-primary"><%= t(".title") %></h2>
   <dl class="space-y-2">
     <% %i[nisab_metal year_type hawl_method zakat_base ownership_basis].each do |key| %>
-      <%= render DS::DetailRow.new(label: t("settings.zakat.show.#{key}.label"), value: t("settings.zakat.show.#{key}.#{evaluation.setting(key)}")) %>
+      <%= render DS::DetailRow.new(label: t("settings.zakat.show.#{key}.label"), value: zakat_basis_label(evaluation, key)) %>
     <% end %>
     <%= render DS::DetailRow.new(label: t("settings.zakat.show.currency.label"), value: evaluation.currency) %>
   </dl>

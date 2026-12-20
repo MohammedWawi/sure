@@ -8,7 +8,7 @@
 # - ZakatAccountChoice: whether, and how much, an account counts for them.
 # - Zakat::WealthSeries -> Zakat::NisabSeries -> Zakat::HawlTracker: the daily
 #   walk over their whole history.
-# - ZakatEvaluation / ZakatHawl: the stored result, refreshed after every sync
+# - ZakatEvaluation / ZakatHawl: the stored result, refreshed after successful syncs
 #   and once a day (ZakatEvaluationJob, ZakatDailyEvaluationJob).
 module Zakat
   NISAB_GRAMS = { gold: BigDecimal("85"), silver: BigDecimal("595") }.freeze
@@ -17,10 +17,8 @@ module Zakat
   # its rate is raised in proportion (365.25 / 354.37 × 2.5%).
   RATES = { lunar: BigDecimal("0.025"), solar: BigDecimal("0.02577") }.freeze
 
-  LUNAR_YEAR_DAYS = 354
-
   # The day a hawl that starts on `date` completes.
   def self.hawl_end(date, year_type)
-    year_type.to_sym == :solar ? date + 1.year : date + LUNAR_YEAR_DAYS
+    year_type.to_sym == :solar ? date + 1.year : HijriCalendar.anniversary(date)
   end
 end

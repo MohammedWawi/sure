@@ -25,6 +25,9 @@ class Settings::ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "main", text: /85 g.*595 g.*2\.5%.*2\.577%/m
     assert_select "main p", text: /Maliki.*Shafi.i.*Hanbali.*throughout/
     assert_select "main p", text: /Hanafi.*start and end/
+    assert_select "main p", text: /tabular Hijri.*moon sightings/i
+    assert_select "main p", text: /lowest.*simplified estimate/i
+    assert_select "main p", text: /preview beside nisab/, count: 0
     refute @user.reload.zakat_enabled?
   end
 

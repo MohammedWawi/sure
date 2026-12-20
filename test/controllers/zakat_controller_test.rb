@@ -13,6 +13,32 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to settings_zakat_path
   end
 
+  test "revoking a share hides the previous Zakat result on both pages even when refresh fails" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    member = users(:family_member)
+    sign_in member
+    member.create_zakat_setting!(enabled: true)
+    zakat_evaluation_for(member)
+    get zakat_path
+    assert_select "#zakat-accounts-title"
+    get reports_path
+    assert_select "[data-section-key=zakat] #zakat-summary-title"
+
+    account_shares(:depository_shared_with_member).destroy!
+    [ :pending, :failed ].each do |state|
+      if state == :failed
+        Zakat::Evaluator.any_instance.stubs(:evaluate!).raises(Timeout::Error)
+        assert_raises(Timeout::Error) { ZakatEvaluationJob.perform_now(member) }
+      end
+      get zakat_path
+      assert_select "#zakat-accounts-title, #zakat-summary-title, #zakat-hawls-title", count: 0
+      assert_no_match(/Checking Account|5,000\.00/, response.body)
+      get reports_path
+      assert_select "[data-section-key=zakat] #zakat-summary-title", count: 0
+      assert_select "[data-section-key=zakat] p", text: /calculation failed/i if state == :failed
+    end
+  end
+
   test "the first result runs in the background without a second job on page load" do
     assert_enqueued_with(job: ZakatEvaluationJob, args: [ @user ]) { @user.create_zakat_setting!(enabled: true) }
     assert_no_enqueued_jobs(only: ZakatEvaluationJob) { get zakat_path }
@@ -29,6 +55,8 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "#zakat-summary-title", text: I18n.t("zakat.summary.status.hawl_running.title")
+    assert_select "dd", text: /1 Sha.ban 1447 AH/
+    assert_select "dd", text: /30 Rajab 1448 AH/
     assert_select "#zakat-completed-title"
     assert_select "a[href=?]", settings_zakat_path(anchor: "zakat-hawl-start")
     assert_select "p", text: /already paid/
@@ -41,6 +69,15 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "#zakat-basis-title"
     assert_equal 3, evaluation.hawls.count
     assert_select "#zakat-quote time", count: 0
+  end
+
+  test "a previous fixed-day calculation keeps its original label until replaced" do
+    @user.create_zakat_setting!(enabled: true)
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.update!(settings: evaluation.settings.except("lunar_calendar"))
+    get zakat_path
+    assert_select "section[aria-labelledby=zakat-basis-title]", text: /354 days/
+    assert_select "section[aria-labelledby=zakat-basis-title]", text: /tabular Hijri/, count: 0
   end
 
   test "separates the chosen date, first eligible day, current hawl and saved quote" do
@@ -73,6 +110,7 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "td", text: "Counted at 12.55%"
     assert_select "p", text: /stays positive.*at or above nisab on the last day/
     assert_select "p", text: /previous calculation/
+    assert_select "section[aria-labelledby=zakat-completed-title] p", text: /incomplete account history/i
     assert_select "section[aria-labelledby=zakat-summary-title]" do
       assert_select "details li", text: "Savings has no balance history."
       assert_select "p", text: /Estimates use available balances/
@@ -90,40 +128,34 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
       assert_select "p", text: "$0.00"
       assert_select "p", text: /tracking continues/i
       assert_select "p", text: /2.5% of/, count: 0
-      assert_select "#zakat-quote dd", text: /at this nisab.*\$21\.25/
+      assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
     end
   end
 
-  test "before a hawl starts the preview uses the saved start and end method and rate" do
-    setting = @user.create_zakat_setting!(enabled: true, hawl_method: "start_end", year_type: "solar")
-    evaluation = zakat_evaluation_for(@user)
-    evaluation.running_hawl.destroy!
-    evaluation.update!(status: "below_nisab", wealth: 800)
-    setting.update!(year_type: "lunar", hawl_method: "continuous")
-
+  test "the monthly chart distinguishes missing estimates without exposing amounts in tooltips" do
+    @user.create_zakat_setting!(enabled: true)
+    result = zakat_evaluation_for(@user)
+    result.update!(months: result.months + [ result.months.last.merge("month" => "2026-07-01", "zakat" => nil) ])
     get zakat_path
-    assert_select "#zakat-quote dd", text: /at this nisab.*\$21\.90/
 
-    evaluation.update!(settings: setting.snapshot)
-    get zakat_path
-    assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
+    assert_select "section[aria-labelledby=zakat-months-title]" do
+      assert_select "[title*='$']", count: 0
+      assert_select "[title=?]", I18n.t("zakat.summary.unknown"), count: 1
+      assert_select "td", text: "$0.00"
+    end
   end
 
-  test "the preview respects a running minimum and disappears at nisab or with missing data" do
-    @user.create_zakat_setting!(enabled: true, hawl_method: "start_end", zakat_base: "minimum")
+  test "the accounts table explains an in-transit adjustment without treating it as an account" do
+    @user.create_zakat_setting!(enabled: true)
     evaluation = zakat_evaluation_for(@user)
-    evaluation.update!(wealth: 800)
-    evaluation.running_hawl.update!(minimum_wealth: 600, latest_wealth: 800, base: 600, zakat_amount: 0)
+    evaluation.update!(wealth: 4_900, settings: evaluation.settings.merge("transfer_adjustment" => "-100"))
     get zakat_path
-    assert_select "#zakat-quote dd", text: /at this nisab.*\$15\.00.*lowest/
 
-    evaluation.update!(wealth: 850)
-    get zakat_path
-    assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
-
-    evaluation.update!(status: "missing_data", wealth: 800, nisab: nil, price_per_gram: nil)
-    get zakat_path
-    assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
+    assert_select "section[aria-labelledby=zakat-accounts-title]" do
+      assert_select ".privacy-sensitive", text: /transfers in transit.*-\$100\.00/i
+      assert_select "tfoot th", text: /1 account/
+      assert_select "tfoot td:last-child", text: "$4,900.00"
+    end
   end
 
   test "the accounts footer separates full balances less debt from the member's net zakatable wealth" do

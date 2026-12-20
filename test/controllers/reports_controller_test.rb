@@ -2504,6 +2504,7 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-section-key=zakat]" do
       assert_select "td", text: "$50.00"
       assert_select "#zakat-summary-title", text: I18n.t("zakat.summary.status.hawl_running.title")
+      assert_select "dd time + span", text: / AH$/, count: 2
       assert_select ".privacy-sensitive p", text: "$75.00"
       assert_select "p", text: /Estimates use available balances/
       assert_select "p", text: /already paid/

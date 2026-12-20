@@ -249,6 +249,38 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert DebugLogEntry.exists?(source: "Zakat::MarketData", family: zakat_family, level: "warn")
   end
 
+  test "expired FX makes both wealth and nisab unknown until a new quote arrives" do
+    @josh.zakat_setting.update!(currency: "EUR")
+    zakat_account("Savings", owner: @josh, balances: { @start => 2_000 })
+    [ @start, @start + 7 ].each do |date|
+      ExchangeRate.create!(from_currency: "USD", to_currency: "EUR", date: date, rate: 0.5)
+    end
+
+    assert_equal 425, evaluate(@start + 5).nisab
+    expired = evaluate(@start + 6)
+    assert_nil expired.wealth
+    assert_nil expired.nisab
+    assert_equal "missing_data", expired.status
+    recovered = evaluate(@start + 7)
+    assert_equal @start + 7, recovered.running_hawl.started_on
+    assert_equal [ "Savings", "gold" ], recovered.disclosures.pluck("account_name").sort
+    assert_equal [ (@start + 6).iso8601 ], recovered.disclosures.pluck("date").uniq
+  end
+
+  test "a failed import cannot hide a gap between the opening price and yesterday's close" do
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    original = evaluate(@start)
+    metal_prices("gold", @start + 19 => 10)
+    provider = Provider::YahooFinance.new
+    MetalPrice.stubs(:provider).returns(provider)
+    provider.stubs(:fetch_metal_prices)
+      .returns(Provider::Response.new(success?: false, data: nil, error: Provider::Error.new("offline")))
+
+    assert_raises(Provider::Error) { Zakat::Evaluator.new(@josh, as_of: @start + 20).evaluate!(import: true) }
+    assert_equal @start, original.reload.as_of
+    assert_equal @start, original.running_hawl.started_on
+  end
+
   test "a first Saturday import includes the preceding close and never uses a future price" do
     saturday = Date.new(2025, 1, 4)
     @josh.zakat_setting.update!(nisab_metal: "silver", hawl_start_on: saturday)
@@ -338,6 +370,16 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
 
     assert_raises(Provider::Error) { Zakat::Evaluator.new(@josh, as_of: @start + 2).evaluate!(import: true) }
     assert_equal @start, original.reload.as_of
+  end
+
+  test "old fixed lunar dates are marked outdated until recalculation" do
+    zakat_account("Savings", owner: @josh, balances: { @start => 1_000 })
+    travel_to(@start.noon) do
+      result = evaluate(@start)
+      refute result.outdated?
+      result.update!(settings: result.settings.except("lunar_calendar"))
+      assert result.outdated?
+    end
   end
 
   test "a chosen start carries balances forward and excludes earlier hawls and lows until reset" do

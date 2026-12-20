@@ -3,6 +3,12 @@ module ZakatHelper
     tag.time(format_date(date), datetime: date.iso8601)
   end
 
+  def zakat_hawl_date(date)
+    year, month, day = Zakat::HijriCalendar.parts(date)
+    hijri = t("zakat.current.hijri_date", day: day, month: t("zakat.current.hijri_months").fetch(month - 1), year: year)
+    safe_join([ zakat_date(date), tag.span("· #{hijri}", class: "inline-block text-secondary") ], " ")
+  end
+
   def zakat_rate(rate)
     number_to_percentage(rate * 100, precision: 3, strip_insignificant_zeros: true)
   end
@@ -11,6 +17,15 @@ module ZakatHelper
     return unknown if amount.blank?
 
     format_money(Money.new(amount.to_d, currency))
+  end
+
+  def zakat_basis_label(evaluation, key)
+    value = evaluation.setting(key)
+    if key == :year_type && value == "lunar" && evaluation.setting(:lunar_calendar).blank?
+      return t("zakat.basis.fixed_lunar_year")
+    end
+
+    t("settings.zakat.show.#{key}.#{value}")
   end
 
   def zakat_percentage(percent)

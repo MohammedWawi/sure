@@ -24,4 +24,9 @@
       <%= zakat_money(line["amount"], evaluation.currency, unknown: line["counted"] ? t("zakat.summary.unknown") : "–") %>
     <% end %>
   <% end %>
+  <% if (adjustment = evaluation.transfer_adjustment) %>
+    <p class="text-sm text-secondary text-right privacy-sensitive">
+      <%= t(".in_transit", amount: zakat_money(adjustment, evaluation.currency)) %>
+    </p>
+  <% end %>
 </section>

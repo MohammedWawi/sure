@@ -25,6 +25,11 @@ class Transfer < ApplicationRecord
   # or unsplit do not deadlock each other.
   before_destroy :lock_row, prepend: true
 
+  # Confirming or unlinking can change past daily wealth without changing
+  # either balance, so no balance sync is guaranteed to follow.
+  after_save :schedule_zakat_refresh, if: -> { saved_change_to_status? && saved_change_to_status.include?("confirmed") }
+  after_destroy :schedule_zakat_refresh, if: :confirmed?
+
   # Raised by with_edit_lock when the transfer was deleted before its row lock
   # was taken, as when Auto Match displaces a pending guess.
   class Removed < StandardError; end
@@ -271,6 +276,17 @@ class Transfer < ApplicationRecord
   end
 
   private
+    def schedule_zakat_refresh
+      debit = outflow_transaction&.entry
+      credit = inflow_transaction&.entry
+      return unless debit && credit && debit.date != credit.date
+
+      # The form can save notes after the status change in the same edit.
+      # Capture the change now but never queue a refresh on rollback.
+      family = debit.account&.family || credit.account&.family
+      ActiveRecord.after_all_transactions_commit { family&.evaluate_zakat_later }
+    end
+
     # Reads the status under the lock. When a confirm committed after the
     # caller loaded this transfer, the legs it loaded are stale too, so they are
     # read again: release_transactions resets the kinds the confirm set.

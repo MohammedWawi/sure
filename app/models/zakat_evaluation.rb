@@ -1,5 +1,5 @@
 # The stored result of a person's latest Zakat evaluation (Zakat::Evaluator),
-# refreshed after every sync and once a day. Pages and reports read it
+# refreshed after successful syncs and once a day. Pages and reports read it
 # instead of walking the person's history on every request.
 #
 # Each result can be traced to its history (BR12): the hawls with their
@@ -44,8 +44,8 @@ class ZakatEvaluation < ApplicationRecord
   end
 
   def outdated?
-    # The saved quote is a calculation input, independent of member preferences.
-    as_of < user.family.local_date || settings.except("metal_price_on") != user.zakat_setting&.snapshot ||
+    preferences = settings.except("metal_price_on", "transfer_adjustment", "historical_account_ids")
+    as_of < user.family.local_date || preferences != user.zakat_setting&.snapshot ||
       user.zakat_account_choices.where("updated_at > ?", evaluated_at).exists?
   end
 
@@ -62,17 +62,8 @@ class ZakatEvaluation < ApplicationRecord
     running_below_nisab? ? Money.new(0, currency) : running_hawl&.zakat_amount_money
   end
 
-  # A hypothetical finish at the saved threshold never changes the actual estimate.
-  def estimate_at_nisab_money
-    return unless setting(:hawl_method) == "start_end" && wealth && nisab && wealth < nisab
-    return unless setting(:rate).present?
-
-    base = uses_running_minimum? ? running_hawl.minimum_wealth : nisab
-    Money.new((base * setting(:rate).to_d).round(4), currency)
-  end
-
-  def uses_running_minimum?
-    setting(:zakat_base) == "minimum" && running_hawl.present?
+  def transfer_adjustment
+    setting(:transfer_adjustment) if wealth.present?
   end
 
   def metal_price_on

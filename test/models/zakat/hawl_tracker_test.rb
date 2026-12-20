@@ -112,6 +112,40 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     assert_equal tracker.hawls.first.zakat_amount, tracker.estimates[due]
   end
 
+  test "both methods check the 355th day before recording a completed leap-year hawl" do
+    start = Date.new(2025, 6, 27)
+    due = Date.new(2026, 6, 17)
+    dates = (start..due).to_a
+
+    Zakat::HawlTracker::METHODS.each do |method|
+      options = { dates: dates, nisab: dates.index_with(NISAB), hawl_method: method }
+      wealth = dates.index_with(1_200)
+      completed, following = Zakat::HawlTracker.new(**options, wealth: wealth).hawls
+      assert_equal :completed, completed.status
+      assert_equal due, completed.ends_on
+      assert_equal due, following.started_on
+      assert_equal Date.new(2027, 6, 6), following.ends_on
+
+      wealth[due] = 950
+      broken = Zakat::HawlTracker.new(**options, wealth: wealth).hawls.sole
+      assert_equal :broken, broken.status
+      assert_equal due, broken.stopped_on
+    end
+  end
+
+  test "both solar methods keep the Gregorian leap-day anniversary and solar rate" do
+    start = Date.new(2024, 2, 29)
+    due = Date.new(2025, 2, 28)
+    dates = (start..due).to_a
+    Zakat::HawlTracker::METHODS.each do |method|
+      tracker = Zakat::HawlTracker.new(dates: dates, wealth: dates.index_with(1_000), nisab: dates.index_with(NISAB),
+                                       year_type: :solar, hawl_method: method)
+      assert_equal due, tracker.hawls.first.ends_on
+      assert_equal :completed, tracker.hawls.first.status
+      assert_equal BigDecimal("25.77"), tracker.hawls.first.zakat_amount
+    end
+  end
+
   private
     def track(wealth_changes, through:, nisab: { START => NISAB }, unknown_nisab_on: [], **options)
       dates = (START..through).to_a

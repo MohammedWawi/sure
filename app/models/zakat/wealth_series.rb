@@ -31,19 +31,19 @@ class Zakat::WealthSeries
   # chosen date and any transfers already in transit still count that day.
   def first_date
     @first_date ||= begin
-      earliest = counted.filter_map { |entry| balances_by_account[entry.account.id]&.first&.first }.min
+      earliest = balance_entries.filter_map { |entry| balances_by_account[entry.account.id]&.first&.first }.min
       [ earliest, from ].compact.max if earliest && (!from || from <= to)
     end
   end
 
   def counted_accounts?
-    counted.any?
+    counted.any? { |entry| entry.active_on?(to) }
   end
 
   # Use the same set for importing provider data and looking up daily rates.
   def currencies
     @currencies ||= begin
-      held = counted.flat_map { |entry| balances_by_account.fetch(entry.account.id, []).map(&:last) }
+      held = balance_entries.flat_map { |entry| balances_by_account.fetch(entry.account.id, []).map(&:last) }
       held | transfers.map { |first, _| first.currency }
     end
   end
@@ -62,9 +62,22 @@ class Zakat::WealthSeries
     @disclosures.values
   end
 
+  # History-only accounts contribute to earlier totals but have no current
+  # line. Keep their IDs so a later share revocation also protects the past.
+  def historical_account_ids
+    counted.reject { |entry| entry.active_on?(to) }.map { |entry| entry.account.id }
+  end
+
+  def transfer_adjustment
+    net
+    @transfer_adjustment
+  end
+
   # How each of the person's accounts stands on the last day.
   def lines
-    @lines ||= board.entries.map do |entry|
+    @lines ||= board.historical_entries.filter_map do |entry|
+      next unless entry.active_on?(to)
+
       row = balances_by_account[entry.account.id]&.last
       balance, balance_currency = row ? row[1..2] : [ nil, entry.account.currency ]
 
@@ -86,11 +99,21 @@ class Zakat::WealthSeries
     end
 
     def counted
-      @counted ||= board.counted.reject { |entry| entry.weight.zero? }
+      @counted ||= board.historical_entries.select { |entry| entry.counted && !entry.weight.zero? }
+    end
+
+    # A disabled account may have sent money before a manual start that
+    # settles after it. Its transfer still matters even if its balance ended.
+    def balance_entries
+      @balance_entries ||= from ? counted.select { |entry| entry.active_on?(from) } : counted
+    end
+
+    def entries_by_id
+      @entries_by_id ||= counted.index_by { |entry| entry.account.id }
     end
 
     def balances_by_account
-      @balances_by_account ||= Balance.where(account_id: board.entries.map { |entry| entry.account.id }, date: ..to)
+      @balances_by_account ||= Balance.where(account_id: board.historical_entries.map { |entry| entry.account.id }, date: ..to)
         .order(:date).pluck(:account_id, :date, :balance, :currency)
         .group_by(&:first).transform_values { |rows| rows.map { |row| row[1..] } }
     end
@@ -101,7 +124,7 @@ class Zakat::WealthSeries
 
     def walk
       @disclosures = {}
-      counted.each do |entry|
+      balance_entries.each do |entry|
         opening = balances_by_account[entry.account.id]&.first
         if opening.nil?
           disclose(:history_starts_later, entry, nil)
@@ -113,12 +136,16 @@ class Zakat::WealthSeries
 
       positions = Hash.new(-1)
       adjustments = in_transit_adjustments
+      @transfer_adjustment = adjustments[to]&.round(4)&.nonzero?
 
       dates.index_with do |date|
         total = BigDecimal("0")
         known = !adjustments[date].nil?
+        recorded = false
 
-        counted.each do |entry|
+        balance_entries.each do |entry|
+          next unless entry.active_on?(date)
+
           rows = balances_by_account[entry.account.id] || []
           position = positions[entry.account.id]
           position += 1 while position + 1 < rows.size && rows[position + 1].first <= date
@@ -126,6 +153,7 @@ class Zakat::WealthSeries
 
           next if position.negative?
 
+          recorded = true
           _, balance, balance_currency = rows[position]
           rate = rates.rate(balance_currency, date)
           if rate.nil?
@@ -137,7 +165,7 @@ class Zakat::WealthSeries
           total += balance * rate * entry.weight
         end
 
-        known ? (total + adjustments[date]).round(4) : nil
+        (total + adjustments[date]).round(4) if known && recorded
       end
     end
 
@@ -145,11 +173,10 @@ class Zakat::WealthSeries
     # debt. A credit to a card reduces debt, so subtract it until settlement.
     # A missing rate makes that day unknown even when other transfers have rates.
     def in_transit_adjustments
-      entries = counted.index_by { |entry| entry.account.id }
       adjustments = Hash.new(BigDecimal("0"))
 
       transfers.each do |first, later|
-        entry = entries.fetch(first.account_id)
+        entry = entries_by_id.fetch(first.account_id)
         amount = first.amount * entry.weight.abs
         start = [ first.date, first_date ].max
         finish = [ later.date, to + 1 ].min
@@ -171,12 +198,14 @@ class Zakat::WealthSeries
       return [] unless first_date
 
       @transfers ||= begin
-        ids = counted.map { |entry| entry.account.id }
-        transactions = Entry.where(account_id: ids, entryable_type: "Transaction").select(:entryable_id)
+        transactions = Entry.where(account_id: entries_by_id.keys, entryable_type: "Transaction").select(:entryable_id)
         Transfer.confirmed.where(outflow_transaction_id: transactions, inflow_transaction_id: transactions)
           .includes(outflow_transaction: :entry, inflow_transaction: :entry).filter_map do |transfer|
             first, later = [ transfer.outflow_transaction.entry, transfer.inflow_transaction.entry ].sort_by(&:date)
             next if first.date == later.date || first.date > to || later.date <= first_date
+
+            next unless entries_by_id.fetch(first.account_id).active_on?(first.date)
+            next unless entries_by_id.fetch(later.account_id).active_on?(later.date)
 
             [ first, later ]
           end

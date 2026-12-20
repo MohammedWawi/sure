@@ -31,30 +31,16 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Zakat improvements
 
-| Issue | What changed |
-| --- | --- |
-| Account history could include periods a member had already paid for. | Sure still finds the hawl automatically by default. Members can choose when to start checking nisab and switch back to restore earlier periods. Completed amounts are labeled as estimates because Sure does not track payments. |
-| A single account with a shorter history could delay the entire hawl. | Both start modes use each balance from its first recorded date. Zakat and Reports flag incomplete history because missing assets or debts can change the estimate. |
-| A weekend start could miss Friday’s price on a new installation. | Sure looks back up to seven days for a quote and shows its date beside nisab. Without a usable quote, eligibility stays unknown. |
-| The summary and monthly chart could disagree during a dip below nisab. | Members choose continuous or start-and-end checks beside the hawl start date. A positive dip under start-and-end checks preserves the timeline and shows zero for that day. |
-| A card payment could briefly inflate wealth if the card credit posted first. | Confirmed transfers now offset the first posting until the other side settles, including on the last day of a hawl. |
-| The chosen date, first eligible day and current hawl could differ. | Zakat and Reports show these dates separately, explain the current estimate and keep completed estimates separate. Settings → Zakat → Calculation rules explains how the choices work, even before Zakat is enabled. |
-| Monthly estimates could disagree with hawl history. | Both now use the same calculation basis. Account percentages retain up to two decimal places. |
+I focused on making Sure's existing Zakat estimate consistent, reliable and easy to verify.
 
-Sure converts daily gold and silver futures quotes from Yahoo Finance to prices per gram. Days without a usable price, a required exchange rate or any recorded balances remain unknown.
+- **One calculation.** Monthly estimates and hawl history now use the same calculation basis. I corrected card payments that temporarily inflated wealth, fractional account percentages and the timing of confirmed transfers.
+- **More accurate dates.** Lunar hawls follow the tabular Hijri anniversary. Automatic tracking remains the default. Members can choose when to begin checking eligibility if they already reviewed earlier periods.
+- **Reliable updates.** Calculations run before a short transaction that saves the estimate and its history together. Older jobs cannot replace newer results. Zakat and Reports hide results containing accounts the member can no longer access.
+- **Clearer estimates.** Both pages distinguish current and completed estimates, flag incomplete history and explain refresh failures. The account breakdown shows how transfers affect the total.
 
-Sure calculates the result before opening a short database transaction to save it together with its hawl history. This keeps the two in sync and prevents an older job from overwriting a newer calculation. See the [Zakat rules and regression tests](docs/zakat/RULES.md).
+Shared accounts use today's equal split throughout history. Access may differ from ownership. Completed estimates may include amounts already paid.
 
-**Shared accounts.** Sure records who can access an account and who includes it in their finances. Zakat assumes equal ownership among the members selected by the sharing rule and applies that split to the selected history. Sharing changes trigger a recalculation. A future improvement in Sure itself would let members record ownership percentages and their effective dates separately from access permissions. That would let someone view an account without receiving a share of its balance and preserve earlier splits when ownership changes.
-
-### Hawl methods and sources
-
-For cash and savings, the schools differ on whether a dip below nisab interrupts the hawl. The school names in Settings describe this choice only. Members choose the year, calculation basis and accounts separately.
-
-- **Continuous checks** follow the general Maliki, Shafi‘i and Hanbali view. A day below nisab ends the hawl. [IslamOnline compares the schools and discusses exceptions for trade goods (Arabic)](https://fiqh.islamonline.net/النصاب-أثناء-الحول/).
-- **Start and end checks** follow the Hanafi view. A dip between those dates preserves the hawl while zakatable wealth stays positive. [SeekersGuidance explains what happens at zero](https://seekersguidance.org/answers/hanafi-fiqh/zakat-how-to-calculate-who-to-give/). [Zaytuna College’s calculator](https://zakatcalculator.zaytuna.edu/) illustrates both approaches.
-
-With start and end checks, the figure beside nisab estimates Zakat if a hawl ends exactly at that threshold. Reaching nisab starts eligibility. Payment depends on completing the hawl.
+See [rules, assumptions and tests](docs/zakat/RULES.md). Sources for cash and savings continuity include [IslamOnline](https://fiqh.islamonline.net/النصاب-أثناء-الحول/), [SeekersGuidance](https://seekersguidance.org/answers/hanafi-fiqh/zakat-how-to-calculate-who-to-give/) and [Zaytuna College](https://zakatcalculator.zaytuna.edu/).
 
 ## Backstory
 

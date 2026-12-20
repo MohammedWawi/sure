@@ -1,5 +1,5 @@
 # Recalculates one person's Zakat: imports the prices and rates it needs,
-# then stores the result (Zakat::Evaluator). Queued after every sync, when a
+# then stores the result (Zakat::Evaluator). Queued after successful syncs, when a
 # Zakat setting changes and once a day. While one is waiting, more requests
 # for the same person fold into it.
 class ZakatEvaluationJob < ApplicationJob

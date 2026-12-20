@@ -16,7 +16,7 @@ class ZakatEvaluationJobTest < ActiveJob::TestCase
     user.family.update!(timezone: "Asia/Hebron")
     enable_zakat(user)
     due = Date.new(2026, 1, 4)
-    first = due - Zakat::LUNAR_YEAR_DAYS
+    first = Date.new(2025, 1, 15)
     zakat_account("Cash", owner: user, balances: { first => 1_000 })
     metal_prices("gold", (first..due).step(7).index_with(10))
     MetalPrice.expects(:import_range).with(metal: "gold", start_date: first, end_date: due)

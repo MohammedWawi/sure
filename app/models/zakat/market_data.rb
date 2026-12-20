@@ -34,7 +34,10 @@ class Zakat::MarketData
     # Only today's quote may be outstanding. Never bridge a failed
     # historical import or carry an older close across missing sessions.
     def previous_close_covers_history?(from)
-      prices = MetalPrice.for_metal(@metal).where(currency: "USD")
-      prices.exists?(date: @wealth.to.prev_weekday) && prices.exists?(date: (from - MetalPrice::MAX_CARRY_DAYS)..from)
+      dates = MetalPrice.series(metal: @metal, from: from, to: @wealth.to).keys
+      return false unless dates.include?(@wealth.to.prev_weekday)
+      return false unless dates.first.between?(from - MetalPrice::MAX_CARRY_DAYS, from)
+
+      dates.each_cons(2).none? { |earlier, later| MetalPrice.gap?(earlier, later) }
     end
 end

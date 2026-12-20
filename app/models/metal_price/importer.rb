@@ -44,7 +44,7 @@ class MetalPrice::Importer
       ranges = []
       ranges << (first..dates.first.prev_weekday) if dates.first > start_date && first <= dates.first.prev_weekday
       dates.each_cons(2) do |before, after|
-        if after - before > MetalPrice::MAX_CARRY_DAYS + 1
+        if MetalPrice.gap?(before, after)
           ranges << (before.next_weekday..after.prev_weekday)
         end
       end

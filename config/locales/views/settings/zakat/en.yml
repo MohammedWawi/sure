@@ -11,7 +11,8 @@ en:
             paragraphs:
               - Sure adds your share of counted assets, applies the percentage you set for each one and subtracts the debts you choose to deduct.
               - By default, cash, investments and crypto count in full. Credit cards and other liabilities are deducted. Property, vehicles, other assets and loans are left out.
-              - Shared accounts are split equally between the owner and the members you include under Shared accounts. Sure uses the latest exchange rate available on or before each day and accounts for confirmed transfers between counted accounts while the money is in transit.
+              - Shared accounts are divided equally using current sharing settings, even for past balances. Access can differ from ownership. A disabled account counts only up to the day before it was disabled.
+              - Sure adjusts for confirmed transfers in transit. Exchange rates must come from that day or the previous five days.
           nisab:
             title: What is nisab?
             paragraphs:
@@ -31,9 +32,10 @@ en:
           estimate:
             title: How much does Sure estimate?
             paragraphs:
-              - Sure applies 2.5% for a lunar year of 354 days or 2.577% for a solar year of one calendar year. You choose whether to use wealth on the completion day or the lowest wealth during the hawl.
+              - Sure applies 2.5% on the tabular Hijri anniversary (354 or 355 days). Local moon sightings may give a different date. A solar year uses the Gregorian anniversary and 2.577%.
+              - The default uses wealth on the completion date. Using the lowest combined wealth during the hawl gives a simplified estimate. It does not track when each asset was acquired.
               - The current estimate uses balances through the calculation date. It can change before the hawl ends. Monthly figures show what the estimate would have been if the hawl ended on the date shown.
-              - With start and end checks, the estimate is zero during a dip below nisab. The preview beside nisab shows what you would pay if a hawl ended exactly at that threshold. If you chose the lowest balance, the preview uses the lowest amount so far in your running hawl.
+              - With start and end checks, the estimate is zero during a dip below nisab.
               - Sure does not track payments. Check your own payment records before using estimates for completed hawls.
           gaps:
             title: What if records are missing?
@@ -56,16 +58,16 @@ en:
           silver: Silver (595 g)
         year_type:
           label: Year
-          lunar: Lunar year (354 days, 2.5%)
+          lunar: Lunar year (tabular Hijri, 2.5%)
           solar: Solar year (one calendar year, 2.577%)
         hawl_method:
           label: Hawl continuity
           continuous: Wealth must stay at or above nisab every day of the hawl
           start_end: Check nisab at the start and end, with positive wealth throughout
         zakat_base:
-          label: Zakat is due on
+          label: Estimate based on
           end_value: Wealth on the day the hawl completes
-          minimum: Lowest wealth during the hawl
+          minimum: Lowest wealth during the hawl (simplified estimate)
         currency:
           label: Calculation currency
         ownership_basis:
@@ -76,7 +78,7 @@ en:
         assets_title: Assets
         assets_subtitle: Drag an account between the columns, or use its button. Set how much of a counted asset is zakatable.
         liabilities_title: Debts
-        liabilities_subtitle: Choose which debts are deducted from your zakatable wealth.
+        liabilities_subtitle: Choose deductible debts according to the guidance you follow. The full balance may differ from the amount currently deductible.
       hawl_start:
         title: Hawl settings
         subtitle: These choices apply to the full period you select.

@@ -58,7 +58,7 @@ class ZakatSetting < ApplicationRecord
   def snapshot
     { "nisab_metal" => nisab_metal, "year_type" => year_type, "hawl_method" => hawl_method, "zakat_base" => zakat_base,
       "ownership_basis" => ownership_basis, "currency" => calculation_currency, "rate" => rate.to_s,
-      "hawl_start_on" => hawl_start_on&.iso8601 }.compact
+      "lunar_calendar" => ("civil_tabular" if year_type == "lunar"), "hawl_start_on" => hawl_start_on&.iso8601 }.compact
   end
 
   def evaluate_later

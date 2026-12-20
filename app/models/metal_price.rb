@@ -19,6 +19,11 @@ class MetalPrice < ApplicationRecord
       nil
     end
 
+    # Two closes eight days apart leave seven dates to carry forward.
+    def gap?(earlier, later)
+      later - earlier > MAX_CARRY_DAYS + 1
+    end
+
     def import_range(metal:, start_date:, end_date:, &on_failure)
       MetalPrice::Importer.new(metal: metal, start_date: start_date, end_date: end_date).import(&on_failure)
     end

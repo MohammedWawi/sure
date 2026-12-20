@@ -38,6 +38,7 @@ class Zakat::NisabSeries
         end
 
         rate = rates.rate("USD", date)
+        @first_missing_rate_on ||= date unless rate
         rate && (prices[known_dates[position]] * rate)
       end
     end
@@ -55,12 +56,8 @@ class Zakat::NisabSeries
       list << Disclosure.new(kind: :missing_metal_price, account_id: nil, account_name: metal, date: first_price)
     end
 
-    # On the first usable quote date only the conversion can be missing.
-    if first_price
-      date = [ from, first_price ].max
-      if price_per_gram[date].nil?
-        list << Disclosure.new(kind: :missing_exchange_rate, account_id: nil, account_name: metal, date: date)
-      end
+    if @first_missing_rate_on
+      list << Disclosure.new(kind: :missing_exchange_rate, account_id: nil, account_name: metal, date: @first_missing_rate_on)
     end
 
     if @first_expired_on

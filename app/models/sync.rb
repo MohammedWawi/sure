@@ -349,6 +349,11 @@ class Sync < ApplicationRecord
     def perform_post_sync
       Rails.logger.info("Performing post-sync for #{syncable_type} (#{syncable.id})")
       syncable.perform_post_sync
+      # Post-sync also runs on failures. Publish only committed account and
+      # family changes, using this run's status even if another sync starts.
+      if completed? && syncable_type.in?(%w[Account Family])
+        ActiveRecord.after_all_transactions_commit { family.evaluate_zakat_later }
+      end
       syncable.broadcast_sync_complete
     rescue => e
       Rails.logger.error("Error performing post-sync for #{syncable_type} (#{syncable.id}): #{e.message}")

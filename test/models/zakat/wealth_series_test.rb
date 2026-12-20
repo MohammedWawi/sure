@@ -2,6 +2,7 @@ require "test_helper"
 
 class Zakat::WealthSeriesTest < ActiveSupport::TestCase
   include ZakatTestHelper
+  include ActiveJob::TestHelper
 
   setup do
     @josh = users(:josh)
@@ -111,10 +112,15 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     transfer_between(bank, card, 100, sent_on: @day + 2, arrived_on: @day + 1)
 
     assert_equal [ 800, 800, 800 ], series(to: @day + 2).net.values
+    metal_prices("gold", @day => 10)
+    evaluation = Zakat::Evaluator.new(@josh, as_of: @day + 1).evaluate!
+    assert_equal(-100, evaluation.setting(:transfer_adjustment).to_d)
+    settled = Zakat::Evaluator.new(@josh, as_of: @day + 2).evaluate!
+    assert_nil settled.setting(:transfer_adjustment)
   end
 
   test "a card credit on the completion day cannot inflate the completed estimate" do
-    due = @day + Zakat::LUNAR_YEAR_DAYS
+    due = Zakat.hawl_end(@day, :lunar)
     bank = zakat_account("Bank", owner: @josh, balances: { @day => 1_200, due + 1 => 1_100 })
     card = zakat_account("Card", owner: @josh, type: CreditCard, balances: { @day => 200, due => 100 })
     transfer_between(bank, card, 100, sent_on: due + 1, arrived_on: due)
@@ -126,6 +132,47 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
       assert_equal 25, completed.zakat_amount
       assert_equal due, running.started_on
     end
+  end
+
+  test "confirming and unlinking a cross-date transfer refreshes the saved history" do
+    enable_zakat(@josh)
+    from = zakat_account("Bank", owner: @josh, balances: { @day => 900 })
+    to = zakat_account("Savings", owner: @josh, balances: { @day => 0 })
+    transfer = transfer_between(from, to, 100, sent_on: @day, arrived_on: @day + 1)
+    transfer.update!(status: "pending")
+    clear_enqueued_jobs
+
+    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @josh ]) do
+      transfer.with_edit_lock do
+        transfer.confirm!
+        transfer.update!(notes: "Settled")
+      end
+    end
+    assert_equal 1_000, series(to: @day).net[@day]
+    assert_enqueued_with(job: ZakatEvaluationJob, args: [ @josh ]) { transfer.destroy! }
+    assert_equal 900, series(to: @day).net[@day]
+  end
+
+  test "disabled savings count before the cutoff without carrying the old balance into the new account" do
+    old = zakat_account("Old bank", owner: @josh, balances: { @day => 1_000 })
+    old.update!(status: "disabled", disabled_at: (@day + 2).noon)
+    zakat_account("New bank", owner: @josh, balances: { @day + 2 => 1_000 })
+
+    wealth = series(to: @day + 3)
+    assert_equal [ 1_000, 1_000, 1_000, 1_000 ], wealth.net.values
+    assert_equal [ "New bank" ], wealth.lines.map(&:name)
+  end
+
+  test "a manual start keeps funds on the way from a bank disabled after the debit" do
+    bank = zakat_account("Bank", owner: @josh, balances: { @day => 1_000, @day + 1 => 0 })
+    savings = zakat_account("New bank", owner: @josh, balances: { @day => 0, @day + 3 => 1_000 })
+    transfer_between(bank, savings, 1_000, sent_on: @day + 1, arrived_on: @day + 3)
+    bank.update!(status: "disabled", disabled_at: (@day + 2).noon)
+
+    board = Zakat::AccountBoard.new(@josh)
+    wealth = Zakat::WealthSeries.new(board: board, currency: "USD", from: @day + 2, to: @day + 3)
+    assert_equal [ 1_000, 1_000 ], wealth.net.values
+    assert_includes wealth.historical_account_ids, bank.id
   end
 
   test "a pending transfer suggestion cannot change wealth" do

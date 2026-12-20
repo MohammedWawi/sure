@@ -7,6 +7,8 @@ class Account < ApplicationRecord
   before_destroy :cleanup_transfers
 
   after_destroy_commit :move_account_statements_to_inbox
+  after_update_commit -> { family.evaluate_zakat_later }, if: -> { saved_change_to_status&.include?("disabled") }
+
   # The family's totals change without this account, so the family syncs
   # again and its post-sync recalculates what follows from them (Zakat
   # among them). Skipped when the whole family is deleted, and when a caller

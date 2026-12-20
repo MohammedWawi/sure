@@ -8,10 +8,13 @@
 
   <div class="flex items-end gap-0.5 h-40 border-b border-secondary" aria-hidden="true">
     <% months.each_with_index do |month, index| %>
-      <div class="group relative flex-1 h-full flex flex-col justify-end items-center"
-           title="<%= l(month["month"], format: "%B %Y") %>: <%= zakat_money(month["zakat"], evaluation.currency) %>">
-        <div class="<%= class_names("w-full max-w-10 rounded-t bg-inverse group-hover:opacity-80", "opacity-50": index == months.size - 1) %>"
-             style="height: <%= month["height"] %>%"></div>
+      <div class="group relative flex-1 h-full flex flex-col justify-end items-center">
+        <% if month["zakat"].nil? %>
+          <span class="text-secondary" title="<%= t("zakat.summary.unknown") %>">–</span>
+        <% else %>
+          <div class="<%= class_names("w-full max-w-10 rounded-t bg-inverse group-hover:opacity-80", "opacity-50": index == months.size - 1) %>"
+               style="height: <%= month["height"] %>%"></div>
+        <% end %>
       </div>
     <% end %>
   </div>
