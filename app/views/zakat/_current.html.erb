@@ -10,8 +10,10 @@
   <% if hawl %>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="space-y-1 privacy-sensitive">
-        <p class="text-2xl lg:text-3xl font-medium text-primary tabular-nums"><%= format_money(hawl.zakat_amount_money) %></p>
-        <p class="text-sm text-secondary"><%= t(".#{evaluation.setting(:zakat_base)}", rate: zakat_rate(hawl.rate), base: format_money(hawl.base_money)) %></p>
+        <p class="text-2xl lg:text-3xl font-medium text-primary tabular-nums"><%= format_money(evaluation.current_estimate_money) %></p>
+        <% unless evaluation.running_below_nisab? %>
+          <p class="text-sm text-secondary"><%= t(".#{evaluation.setting(:zakat_base)}", rate: zakat_rate(hawl.rate), base: format_money(hawl.base_money)) %></p>
+        <% end %>
       </div>
       <dl class="flex flex-wrap gap-x-8 gap-y-2 text-sm">
         <div class="space-y-1">
@@ -24,7 +26,9 @@
         </div>
       </dl>
     </div>
-    <p class="text-sm text-secondary"><%= t("zakat.summary.status.hawl_running.#{evaluation.setting(:hawl_method)}") %></p>
+    <p class="text-sm text-secondary">
+      <%= evaluation.running_below_nisab? ? t(".below_nisab") : t("zakat.summary.status.hawl_running.#{evaluation.setting(:hawl_method)}") %>
+    </p>
   <% else %>
     <p class="text-sm text-secondary"><%= t("zakat.summary.status.#{evaluation.status}.description") %></p>
   <% end %>

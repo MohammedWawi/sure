@@ -79,6 +79,87 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a running hawl below nisab shows zero and explains why the start date is kept" do
+    @user.create_zakat_setting!(enabled: true, hawl_method: "start_end")
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.update!(wealth: 800)
+    evaluation.running_hawl.update!(latest_wealth: 800, base: 800, zakat_amount: 20)
+
+    get zakat_path
+    assert_select "section[aria-labelledby=zakat-summary-title]" do
+      assert_select "p", text: "$0.00"
+      assert_select "p", text: /tracking continues/i
+      assert_select "p", text: /2.5% of/, count: 0
+      assert_select "#zakat-quote dd", text: /at this nisab.*\$21\.25/
+    end
+  end
+
+  test "before a hawl starts the preview uses the saved start and end method and rate" do
+    setting = @user.create_zakat_setting!(enabled: true, hawl_method: "start_end", year_type: "solar")
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.running_hawl.destroy!
+    evaluation.update!(status: "below_nisab", wealth: 800)
+    setting.update!(year_type: "lunar", hawl_method: "continuous")
+
+    get zakat_path
+    assert_select "#zakat-quote dd", text: /at this nisab.*\$21\.90/
+
+    evaluation.update!(settings: setting.snapshot)
+    get zakat_path
+    assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
+  end
+
+  test "the preview respects a running minimum and disappears at nisab or with missing data" do
+    @user.create_zakat_setting!(enabled: true, hawl_method: "start_end", zakat_base: "minimum")
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.update!(wealth: 800)
+    evaluation.running_hawl.update!(minimum_wealth: 600, latest_wealth: 800, base: 600, zakat_amount: 0)
+    get zakat_path
+    assert_select "#zakat-quote dd", text: /at this nisab.*\$15\.00.*lowest/
+
+    evaluation.update!(wealth: 850)
+    get zakat_path
+    assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
+
+    evaluation.update!(status: "missing_data", wealth: 800, nisab: nil, price_per_gram: nil)
+    get zakat_path
+    assert_select "#zakat-quote dd", text: /at this nisab/, count: 0
+  end
+
+  test "the accounts footer separates full balances less debt from the member's net zakatable wealth" do
+    @user.create_zakat_setting!(enabled: true)
+    evaluation = zakat_evaluation_for(@user)
+    cash = evaluation.lines.first.merge("owners" => 2, "amount" => "2500")
+    debt = cash.merge("name" => "Card", "owners" => 1, "liability" => true, "balance" => "100", "amount" => "-100")
+    car = cash.merge("name" => "Car", "counted" => false, "balance" => "500", "amount" => nil)
+    evaluation.update!(lines: [ cash, debt, car ], wealth: 2_400)
+
+    get zakat_path
+
+    assert_select "section[aria-labelledby=zakat-accounts-title] tfoot tr" do
+      assert_select "th[scope=row]", text: /3 accounts/
+      assert_select "td.privacy-sensitive", text: "$5,400.00"
+      assert_select "td:last-child.privacy-sensitive", text: "$2,400.00"
+    end
+  end
+
+  test "the accounts footer separates currencies and preserves unknown totals" do
+    @user.create_zakat_setting!(enabled: true)
+    evaluation = zakat_evaluation_for(@user)
+    cash = evaluation.lines.first
+    euros = cash.merge("name" => "Travel", "balance" => "100", "currency" => "EUR", "amount" => nil)
+    missing = cash.merge("name" => "Savings", "balance" => nil, "amount" => nil)
+    evaluation.update!(lines: [ cash, euros, missing ], status: "missing_data", wealth: nil)
+
+    get zakat_path
+
+    assert_select "section[aria-labelledby=zakat-accounts-title] tfoot" do
+      assert_select "th", text: /Known/
+      assert_select "td:nth-child(2)", text: /5,000\.00.*USD.*100\.00.*EUR/m
+      assert_select "td:last-child", text: "Unknown"
+    end
+  end
+
   test "flags account edits until the result has been refreshed" do
     @user.create_zakat_setting!(enabled: true)
     evaluation = zakat_evaluation_for(@user)

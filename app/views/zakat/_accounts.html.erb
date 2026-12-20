@@ -5,21 +5,22 @@
     <%= render DS::Link.new(text: t(".change"), href: settings_zakat_path(anchor: "zakat-accounts")) %>
   </div>
   <%= render DS::Table.new(rows: evaluation.lines, label: t(".title", date: format_date(evaluation.as_of))) do |table| %>
-    <% table.with_column(t(".account")) { |line| line["name"] } %>
-    <% table.with_column(t(".balance"), numeric: true, class: "privacy-sensitive") do |line| %>
+    <% table.with_column(t(".account"), footer: zakat_net_balance_label(evaluation.lines)) { |line| line["name"] } %>
+    <% table.with_column(t(".balance"), numeric: true, class: "privacy-sensitive", footer: zakat_net_balances(evaluation)) do |line| %>
       <%= zakat_money(line["balance"], line["currency"], unknown: t(".no_balance")) %>
     <% end %>
     <% table.with_column(t(".part"), numeric: true) do |line| %>
       <%= line["owners"].to_i > 1 ? t(".shared_part", owners: line["owners"]) : t(".whole") %>
     <% end %>
-    <% table.with_column(t(".treatment")) do |line| %>
+    <% table.with_column(t(".treatment"), footer: t("zakat.summary.wealth")) do |line| %>
       <% if line["counted"] %>
         <%= line["liability"] ? t(".deducted") : t(".counted", percent: zakat_percentage(line["percent"])) %>
       <% else %>
         <span class="text-secondary"><%= line["liability"] ? t(".not_deducted") : t(".not_counted") %></span>
       <% end %>
     <% end %>
-    <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive") do |line| %>
+    <% table.with_column(t(".amount"), numeric: true, class: "privacy-sensitive",
+          footer: zakat_money(evaluation.wealth, evaluation.currency)) do |line| %>
       <%= zakat_money(line["amount"], evaluation.currency, unknown: line["counted"] ? t("zakat.summary.unknown") : "–") %>
     <% end %>
   <% end %>

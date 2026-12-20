@@ -3,7 +3,7 @@ class DS::Table::Column < DesignSystemComponent
   # each row. Declared with `table.with_column`; the table renders it.
   ALIGNS = %i[left right].freeze
 
-  attr_reader :header
+  attr_reader :header, :footer
 
   # @param header [String] the column heading
   # @param cell [Proc] renders the cell for a row, given the row and its index
@@ -14,12 +14,14 @@ class DS::Table::Column < DesignSystemComponent
   #   never wrapped mid-number. Implies align: :right.
   # @param row_header [Boolean] render the cells as <th scope="row">, for the
   #   column that names each row
-  # @param class [String, nil] extra classes for the body cells, e.g. "text-secondary"
+  # @param footer [String, nil] optional summary cell, with the first column naming the row
+  # @param class [String, nil] extra classes for body and footer cells, e.g. "text-secondary"
   #   or "privacy-sensitive"
   # @param aria_sort [String, nil] "ascending" or "descending" on the column the
   #   rows are sorted by; nil (the default) leaves the attribute off
-  def initialize(header, cell:, sticky: false, inset: false, align: :left, numeric: false, row_header: false, class: nil, aria_sort: nil)
+  def initialize(header, cell:, sticky: false, inset: false, align: :left, numeric: false, row_header: false, class: nil, aria_sort: nil, footer: nil)
     @header = header
+    @footer = footer
     @cell = cell
     @sticky = sticky
     @inset = inset
@@ -59,6 +61,14 @@ class DS::Table::Column < DesignSystemComponent
         alignment_classes,
         @cell_class
       )
+    )
+  end
+
+  def footer_cell(index)
+    content_tag(
+      index.zero? ? :th : :td, footer,
+      scope: ("row" if index.zero?),
+      class: class_names("px-4 py-3 border-t border-divider font-medium bg-container-inset", alignment_classes, @cell_class)
     )
   end
 

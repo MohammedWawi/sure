@@ -25,6 +25,15 @@
           <% end %>
         <% end %>
       </tbody>
+      <% if columns.any?(&:footer) && rows.present? %>
+        <tfoot>
+          <tr>
+            <% columns.each_with_index do |column, index| %>
+              <%= column.footer_cell(index) %>
+            <% end %>
+          </tr>
+        </tfoot>
+      <% end %>
     </table>
   <% end %>
 <% end %>

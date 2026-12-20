@@ -20,6 +20,12 @@
           <% end %>
         </dd>
       <% end %>
+      <% if (preview = evaluation.estimate_at_nisab_money) %>
+        <dd class="text-xs text-secondary">
+          <%= t(evaluation.uses_running_minimum? ? ".at_nisab_minimum_html" : ".at_nisab_html",
+                amount: tag.strong(format_money(preview), class: "font-medium text-primary tabular-nums privacy-sensitive")) %>
+        </dd>
+      <% end %>
     </div>
   </dl>
 

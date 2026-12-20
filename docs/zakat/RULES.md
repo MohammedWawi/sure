@@ -27,7 +27,9 @@ daily 04:30 ──> ZakatDailyEvaluationJob ───────────┘
                                     read by /zakat and Reports
 ```
 
-Only the final write locks the member. The calculation date and job start
+The family's local date determines the last day checked, including when
+a job runs across midnight in a different time zone. Only the final
+write locks the member. The calculation date and job start
 time prevent older work from replacing a newer result. The setting stores
 when a calculation was requested and when the last failed attempt began.
 Both views compare those times with the last successful calculation and
@@ -36,6 +38,11 @@ two minutes. A failure stops the checks immediately and offers a retry.
 
 The daily `MarketDataImporter` also brings in the latest gold and silver
 prices for the nisab metals that members chose.
+
+Sharing, removing a share or changing whether it counts in a member's
+finances queues a refresh for enabled family members after commit.
+Bulk sharing also refreshes the family if it inserted new shares.
+Changing only the access permission leaves the split unchanged.
 
 ## Settings (Settings > Zakat, per member)
 
@@ -66,6 +73,25 @@ accounts are flagged and the estimate continues with available balances.
 Adding an account does not reset a hawl unless the new total breaks the
 selected continuity rule.
 
+The start date and continuity method are saved together. In start-and-end
+mode, a positive dip below nisab preserves the start date. The current
+and monthly estimates are zero for that day. Reaching nisab again restores
+the estimate using the selected base. The final day still has to qualify.
+If it does, the next hawl starts that day. If it does not, a later qualifying
+day starts the next hawl. With continuous checks, any dip ends the hawl.
+
+For cash and savings, continuous checks reflect the general Maliki, Shafi‘i
+and Hanbali view, and start and end checks reflect the Hanafi view. The
+[school references](../../README.md#hawl-methods-and-sources) apply only to
+continuity. They do not determine the other calculation settings.
+
+Below a known nisab, start and end checks show a separate preview beside
+the threshold. It assumes a hawl ends with wealth equal to that nisab,
+using the rate and currency saved with the result. For a running hawl on
+the minimum basis, the lowest balance so far still counts. This preview
+does not change the current estimate, monthly figures or completed hawls.
+Once wealth reaches nisab, the current estimate uses the actual balances.
+
 Results appear on `/zakat` and in Reports. Completed estimates may include
 amounts already paid. Sure does not track payments.
 The page also charts an estimate for each of the last 12 months: the Zakat
@@ -74,6 +100,12 @@ stored with the evaluation (`ZakatEvaluation#months`). For the minimum
 basis, each estimate uses the lowest wealth in that hawl through that day.
 On a completion day the estimate uses the hawl ending that day. Unknown
 days have no estimate. Gaps in the data are listed in one collapsed panel.
+
+The accounts footer shows the full balance of assets less debts, grouped
+by account currency, before shares and Zakat percentages. It labels partial
+totals when balances are missing. The Counted total uses the evaluation's
+net zakatable wealth in the calculation currency, including adjustments for
+confirmed transfers in transit. An unknown total stays unknown.
 
 ## Rules
 
@@ -92,7 +124,7 @@ days have no estimate. Gaps in the data are listed in one collapsed panel.
 | BR11 | Existing records are used; nothing is entered twice. | Daily `Balance` rows, `Transfer`, `ExchangeRate`, `MetalPrice` from the provider |
 | BR12 | Every result is traceable. | `ZakatHawl` keeps the start, end or break date, the reason, the wealth and nisab at the start and at the break, and the lowest wealth; `ZakatEvaluation` keeps the settings used, each account's part and the disclosures |
 | BR13 | All of a member's eligible accounts count together. | `Zakat::AccountBoard` and `Zakat::WealthSeries` |
-| BR14 | A shared account is split equally between its owners. | `Zakat::AccountBoard::Entry#share` and the ownership setting |
+| BR14 | A shared account is split equally using the current sharing rule across the selected history. Sure has no dated ownership percentages. | `Zakat::AccountBoard::Entry#share` and the ownership setting |
 | BR15 | Everything is converted into one calculation currency. | `ZakatSetting#calculation_currency` |
 | BR16 | Each day uses the rate for that day: the latest stored rate on or before it. | `Zakat::RateTable` |
 | BR17 | Each account has a Zakat treatment. | `ZakatAccountChoice` (counted, percent); without one, cash, investments and crypto count in full, cards and other liabilities are deducted, and property, vehicles, other assets and loans are left out |
@@ -115,8 +147,13 @@ bin/rails test test/controllers/reports_controller_test.rb -n /Zakat/
 
 Gold and silver prices come from Yahoo Finance futures (`GC=F`, `SI=F`).
 Sure divides the USD quote per troy ounce by 31.1034768 and stores prices
-per gram in `metal_prices`. Closed markets carry forward the last quote.
-Weekend recalculations reuse Friday's close. If a quote request fails,
+per gram in `metal_prices`. On a first import or when extending history,
+Sure looks back up to seven calendar days for an opening quote, within
+the provider's history limit. It also requests gaps longer than the
+carry window. Each day uses only a quote from that day or the previous
+seven days. If none is available, nisab is unknown and a gap is disclosed.
+No future price is used. A weekend can reuse Friday's close.
+If a quote request fails,
 Sure can still apply new settings when the stored series covers the start
 and includes the previous weekday's close. The data gaps list shows the
 quote date used. Otherwise the job keeps the last successful result and

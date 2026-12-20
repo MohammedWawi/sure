@@ -17,6 +17,26 @@ module ZakatHelper
     number_to_percentage(percent.to_d, precision: 2, strip_insignificant_zeros: true)
   end
 
+  def zakat_net_balance_label(lines)
+    known = lines.count { |line| line["balance"].present? }
+    return t("zakat.accounts.known_net_balance", known: known, total: lines.size) if known < lines.size
+
+    t("zakat.accounts.net_balance", count: lines.size)
+  end
+
+  def zakat_net_balances(evaluation)
+    totals = evaluation.net_balances_by_currency
+    return t("zakat.summary.unknown") if totals.empty?
+
+    safe_join(totals.map do |currency, amount|
+      value = zakat_money(amount, currency)
+      if totals.size > 1 || currency != evaluation.currency
+        value = t("zakat.accounts.currency_total", amount: value, currency: currency)
+      end
+      tag.span(value, class: "block")
+    end)
+  end
+
   def zakat_month_rows(months)
     peak = months.filter_map { |month| month["zakat"]&.to_d }.max.to_d
     months.map do |month|

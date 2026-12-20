@@ -23,6 +23,8 @@ class Settings::ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "main a[href=?]", settings_zakat_path
     assert_select "main details summary", minimum: 4
     assert_select "main", text: /85 g.*595 g.*2\.5%.*2\.577%/m
+    assert_select "main p", text: /Maliki.*Shafi.i.*Hanbali.*throughout/
+    assert_select "main p", text: /Hanafi.*start and end/
     refute @user.reload.zakat_enabled?
   end
 
@@ -32,9 +34,13 @@ class Settings::ZakatControllerTest < ActionDispatch::IntegrationTest
     get settings_zakat_path
 
     assert_response :success
-    %w[nisab_metal year_type hawl_method zakat_base currency ownership_basis].each do |field|
+    %w[nisab_metal year_type zakat_base currency ownership_basis].each do |field|
       assert_select "select[name='zakat_setting[#{field}]']"
     end
+    assert_select "#zakat-hawl-start input[type=radio][name='zakat_setting[hawl_method]']", count: 2
+    assert_select "#zakat-hawl-start input[value=continuous][checked]"
+    assert_select "#zakat-hawl-start label", text: /Continuously.*Maliki.*Shafi.i.*Hanbali/
+    assert_select "#zakat-hawl-start label", text: /At the start and end.*Hanafi/
     assert_select "#zakat-accounts [data-controller=zakat-board]", count: 2
     assert_select "[data-zakat-board-target=column][data-counted=true] ##{ActionView::RecordIdentifier.dom_id(accounts(:depository), :zakat)}"
     assert_select "[data-zakat-board-target=column][data-counted=false] ##{ActionView::RecordIdentifier.dom_id(accounts(:property), :zakat)}"

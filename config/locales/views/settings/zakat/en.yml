@@ -16,7 +16,7 @@ en:
             title: What is nisab?
             paragraphs:
               - Nisab is the threshold for starting a hawl. Sure uses the value of 85 g of gold or 595 g of silver in your calculation currency.
-              - Sure converts daily Yahoo Finance futures quotes to a price per gram. When markets are closed, it uses the last available close. A price change alone can move you above or below nisab.
+              - Sure converts daily Yahoo Finance futures quotes to a price per gram. If a quote is missing, Sure checks the previous seven days. Without a recent price, nisab is unknown. A price change alone can move you above or below nisab.
           start:
             title: When does my hawl start?
             paragraphs:
@@ -25,13 +25,15 @@ en:
           continuity:
             title: What if my wealth falls below nisab?
             paragraphs:
-              - With daily checks, falling below nisab ends the hawl. A new one begins when your wealth reaches nisab again.
-              - With start and end checks, your wealth can dip below nisab in between if it stays positive. It must reach nisab again by the last day. With either method, a new hawl starts on the day the previous one completes.
+              - For cash and savings, the Maliki, Shafi‘i and Hanbali schools generally require nisab throughout the hawl. Sure checks daily. A day below nisab ends the hawl, and a new one starts when you reach nisab again.
+              - The Hanafi school checks nisab at the start and end of the hawl. A dip below nisab keeps your start date as long as your zakatable wealth stays positive. If it reaches zero or less, the hawl ends.
+              - With either method, you must be at or above nisab on the last day. A new hawl starts that same day if the previous one completes.
           estimate:
             title: How much does Sure estimate?
             paragraphs:
               - Sure applies 2.5% for a lunar year of 354 days or 2.577% for a solar year of one calendar year. You choose whether to use wealth on the completion day or the lowest wealth during the hawl.
               - The current estimate uses balances through the calculation date. It can change before the hawl ends. Monthly figures show what the estimate would have been if the hawl ended on the date shown.
+              - With start and end checks, the estimate is zero during a dip below nisab. The preview beside nisab shows what you would pay if a hawl ended exactly at that threshold. If you chose the lowest balance, the preview uses the lowest amount so far in your running hawl.
               - Sure does not track payments. Check your own payment records before using estimates for completed hawls.
           gaps:
             title: What if records are missing?
@@ -70,14 +72,23 @@ en:
           label: Shared accounts
           finance_members: Split equally between the owner and members who include the account in their finances
           all_members: Split equally between the owner and every member it is shared with
-        prices_note: Sure converts daily gold and silver futures quotes from Yahoo Finance to a price per gram. When markets are closed, Sure uses the last available close.
+        prices_note: Sure uses daily gold and silver futures quotes from Yahoo Finance. A missing price can use the last available close for up to seven days.
         assets_title: Assets
         assets_subtitle: Drag an account between the columns, or use its button. Set how much of a counted asset is zakatable.
         liabilities_title: Debts
         liabilities_subtitle: Choose which debts are deducted from your zakatable wealth.
       hawl_start:
-        title: When should Sure start checking nisab?
-        subtitle: Choose where Sure starts checking your balances against nisab.
+        title: Hawl settings
+        subtitle: These choices apply to the full period you select.
+        start: When should Sure start checking nisab?
+        continuity: When must your wealth meet nisab?
+        continuous:
+          label: Continuously (Maliki, Shafi‘i and Hanbali)
+          description: If wealth falls below nisab, the hawl ends. A new one starts when you reach nisab again.
+        start_end:
+          label: At the start and end (Hanafi)
+          description: A dip below nisab keeps your start date while wealth stays positive. The estimate is zero during the dip. If wealth reaches zero or less, the hawl ends.
+        completion: The school names refer to nisab checks for cash and savings. Both methods require nisab on the last day. The next hawl starts on the day a hawl completes.
         automatic:
           label: Determine automatically
           description: Use my full account history and start on the first day my wealth reaches nisab.
@@ -87,7 +98,7 @@ en:
         date: Start checking from
         hint: The hawl starts when available balances reach nisab on or after this date. Switch back to automatic to restore the full history.
         invalid: Enter a valid start date on or before today.
-        save: Save hawl start
+        save: Save hawl settings
       board:
         asset:
           "true": Counted for Zakat

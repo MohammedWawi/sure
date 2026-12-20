@@ -15,6 +15,19 @@ class DS::TableTest < ViewComponent::TestCase
     assert_selector "tbody tr:first-child td:first-child", text: "Rent"
     assert_selector "tbody tr:last-child td:last-child", text: "$60.00"
     assert_selector "tbody td.px-4.py-3", count: 4
+    assert_no_selector "tfoot"
+  end
+
+  test "a footer keeps empty columns aligned and protects sensitive totals" do
+    render_inline(DS::Table.new(rows: ROWS)) do |table|
+      table.with_column("Name", footer: "Total") { |row| row[:name] }
+      table.with_column("Note") { "Monthly" }
+      table.with_column("Amount", numeric: true, class: "privacy-sensitive", footer: "$1,560.00") { |row| row[:amount] }
+    end
+
+    assert_selector "tfoot th[scope=row]", text: "Total"
+    assert_selector "tfoot td:nth-child(2):empty"
+    assert_selector "tfoot td:last-child.text-right.tabular-nums.privacy-sensitive", text: "$1,560.00"
   end
 
   # The header's rule separates it from the first row; every later row draws

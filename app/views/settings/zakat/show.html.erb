@@ -31,8 +31,6 @@
             { label: t(".nisab_metal.label") }, { data: { auto_submit_form_target: "auto" } } %>
       <%= form.select :year_type, ZakatSetting::YEAR_TYPES.map { |value| [ t(".year_type.#{value}"), value ] },
             { label: t(".year_type.label") }, { data: { auto_submit_form_target: "auto" } } %>
-      <%= form.select :hawl_method, ZakatSetting::HAWL_METHODS.map { |value| [ t(".hawl_method.#{value}"), value ] },
-            { label: t(".hawl_method.label") }, { data: { auto_submit_form_target: "auto" } } %>
       <%= form.select :zakat_base, ZakatSetting::ZAKAT_BASES.map { |value| [ t(".zakat_base.#{value}"), value ] },
             { label: t(".zakat_base.label") }, { data: { auto_submit_form_target: "auto" } } %>
       <%= form.select :currency, currency_picker_options_for_family(extra: [ @setting.calculation_currency ]),
