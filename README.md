@@ -31,16 +31,24 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Zakat improvements
 
-I focused on making Sure's existing Zakat estimate consistent, reliable and easy to verify.
+I focused on making Zakat estimates easier to verify. Sure checks wealth against the eligibility threshold (nisab) over an assessment year (hawl). The account breakdown explains the total, and both Zakat and Reports flag incomplete records.
 
-- **One calculation.** Monthly estimates and hawl history now use the same calculation basis. I corrected card payments that temporarily inflated wealth, fractional account percentages and the timing of confirmed transfers.
-- **More accurate dates.** Lunar hawls follow the tabular Hijri anniversary. Automatic tracking remains the default. Members can choose when to begin checking eligibility if they already reviewed earlier periods.
-- **Reliable updates.** Calculations run before a short transaction that saves the estimate and its history together. Older jobs cannot replace newer results. Zakat and Reports hide results containing accounts the member can no longer access.
-- **Clearer estimates.** Both pages distinguish current and completed estimates, flag incomplete history and explain refresh failures. The account breakdown shows how transfers affect the total.
+| Area | Previous limitation | What changed |
+| --- | --- | --- |
+| Calculation | The chart could use the closing balance even when a member chose the minimum. | One calculation produces monthly estimates and hawl history using the selected basis. |
+| Transfers | A card credit could inflate wealth before the bank debit posted. | Sure adjusts confirmed transfers until settlement and shows the adjustment. |
+| Hawl start | Full history could include periods already reviewed. | Members can choose when checks begin. Automatic tracking remains the default. |
+| Calendar | Every lunar year lasted 354 days. | Civil tabular Hijri anniversaries account for leap years. |
+| Prices | Old quotes could affect eligibility indefinitely. | Exchange rates expire after five days and metal prices after seven. |
+| Reliability | A slower job could overwrite newer results. | A short transaction checks freshness and saves the estimate with its history. |
+| Privacy | Totals could reveal balances after a member lost access. | Both pages hide the affected estimate until recalculation. |
+| Feedback | A failed calculation could leave members waiting. | Both pages flag delays and failures. Members can retry on the Zakat page. |
 
-Shared accounts use today's equal split throughout history. Access may differ from ownership. Completed estimates may include amounts already paid.
+Tests cover calendar boundaries, transfers, price gaps, synchronization and revoked access.
 
-See [rules, assumptions and tests](docs/zakat/RULES.md). Sources for cash and savings continuity include [IslamOnline](https://fiqh.islamonline.net/النصاب-أثناء-الحول/), [SeekersGuidance](https://seekersguidance.org/answers/hanafi-fiqh/zakat-how-to-calculate-who-to-give/) and [Zaytuna College](https://zakatcalculator.zaytuna.edu/).
+Shared accounts use today's equal split throughout history. Completed estimates may include amounts already paid.
+
+[Engineering decisions](docs/zakat/IMPROVEMENTS.md) · [Rules and assumptions](docs/zakat/RULES.md) · [Continuity references](docs/zakat/RULES.md#continuity-references) · [Implementation diff](https://github.com/MohammedWawi/sure/compare/43a32b8fc...79157bfce)
 
 ## Backstory
 

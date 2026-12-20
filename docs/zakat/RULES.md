@@ -1,8 +1,8 @@
 # Zakat business rules
 
 Sure works out each member's Zakat from the history it already keeps. This
-page lists the business rules and where each one is applied. Keep it in step
-with the code.
+page lists the business rules and where each one is applied. See the
+[engineering decisions](IMPROVEMENTS.md) for the problems behind these rules.
 
 ## How it runs
 
@@ -106,17 +106,40 @@ appearing in today's totals. Sure does not store previous disable/enable
 intervals or historical ownership percentages. A future ownership model
 could separate dated ownership shares from permission to view an account.
 
+#### When a transfer spans a gap in account history
+
+Suppose $1,000 leaves one bank on Monday and reaches another on Wednesday.
+The sending account is disabled on Tuesday. If the receiver already has a
+recorded balance of zero and there are no other counted accounts, Tuesday's
+total is $1,000 in transit. If the first receiving balance is Wednesday's
+credit, Tuesday's total is unknown. The transfer confirms how much moved.
+It cannot establish the rest of the member's wealth.
+
+With either continuity method, an unknown day stops a running hawl with
+`missing_data`. This records a gap in the evidence. It does not establish
+that wealth fell below nisab. Without an opening balance, a manual check
+beginning on Tuesday can first establish wealth on Wednesday.
+
+#### Continuity methods
+
 The start date and continuity method are saved together. In start-and-end
 mode, a positive dip below nisab preserves the start date. The current
 and monthly estimates are zero for that day. Reaching nisab again restores
 the estimate using the selected base. The final day still has to qualify.
 If it does, the next hawl starts that day. If it does not, a later qualifying
-day starts the next hawl. With continuous checks, any dip ends the hawl.
+day starts the next hawl. With continuous checks, a dip below nisab ends the hawl.
+
+#### Continuity references
 
 For cash and savings, continuous checks reflect the general Maliki, Shafi‘i
-and Hanbali view, and start and end checks reflect the Hanafi view. The
-[school references](../../README.md#zakat-improvements) apply only to
-continuity. They do not determine the other calculation settings.
+and Hanbali view. Start and end checks reflect the Hanafi view.
+[IslamOnline compares the schools and exceptions for trade goods (Arabic)](https://fiqh.islamonline.net/النصاب-أثناء-الحول/).
+[SeekersGuidance discusses a balance falling to zero](https://seekersguidance.org/answers/hanafi-fiqh/zakat-how-to-calculate-who-to-give/).
+[Zaytuna College's calculator](https://zakatcalculator.zaytuna.edu/) illustrates both approaches.
+These references apply only to continuity. Members select the year, calculation
+basis and accounts separately.
+
+### Reading a saved estimate
 
 Results appear on `/zakat` and in Reports. Completed estimates may include
 amounts already paid. Sure does not track payments.
@@ -137,13 +160,13 @@ confirmed transfers in transit. An unknown total stays unknown.
 
 | # | Rule | Where |
 |---|---|---|
-| BR1 | Eligibility is checked at the end of each day and after every transaction or account change. | `ZakatDailyEvaluationJob` (config/schedule.yml), `Sync#perform_post_sync` after successful account or family sync, account sharing and transfer callbacks, `ZakatSetting` and `ZakatAccountChoice` `after_commit` |
+| BR1 | Sure checks eligibility daily, after successful account or family syncs and when relevant settings, sharing or transfers change. | `ZakatDailyEvaluationJob` (config/schedule.yml), `Sync#perform_post_sync` after successful account or family sync, account sharing and transfer callbacks, `ZakatSetting` and `ZakatAccountChoice` `after_commit` |
 | BR2 | Each member is assessed on their own. | One `ZakatSetting`, `ZakatEvaluation` and set of choices per user (`User::ZakatPayer`) |
 | BR3 | A hawl starts when wealth reaches nisab on or after the first day being checked. | `Zakat::WealthSeries#first_date`, `Zakat::HawlTracker`, `Zakat::NisabSeries`, `ZakatSetting#nisab_grams` |
 | BR4 | The hawl lasts a lunar or a solar year. | `Zakat.hawl_end` uses `Zakat::HijriCalendar.anniversary` for lunar years and one Gregorian year for solar years. |
 | BR5 | With continuity, wealth must stay at or above nisab every day of the hawl. | `Zakat::HawlTracker` (`continuous`) |
-| BR6 | Falling below nisab breaks the hawl, which starts again when wealth reaches nisab. | `Zakat::HawlTracker`, stop reason `below_nisab` |
-| BR7 | The member chooses continuity, or checking only the start and the end. | `ZakatSetting#hawl_method`; `start_end` checks the last day (`below_nisab_at_end`) and breaks only when wealth runs out (`wealth_gone`) |
+| BR6 | With continuous checks, falling below nisab breaks the hawl, which starts again when wealth reaches nisab. | `Zakat::HawlTracker`, stop reason `below_nisab` |
+| BR7 | Members can choose start and end checks. A positive dip below nisab during the year preserves the hawl. | `ZakatSetting#hawl_method` selects `start_end`. Wealth must stay positive between checks (`wealth_gone`) and reach nisab on the last day (`below_nisab_at_end`). BR22 applies to both methods. |
 | BR8 | A change in nisab alone can start or break a hawl. | Nisab is worked out for every day from that day's metal price, so a price change is enough |
 | BR9 | A hawl can complete on a day with no transaction. | Every calendar day is walked; the daily job recalculates |
 | BR10 | When a hawl completes and wealth is still at or above nisab, the next starts that day. | `Zakat::HawlTracker` |
@@ -156,17 +179,18 @@ confirmed transfers in transit. An unknown total stays unknown.
 | BR17 | Each account has a Zakat treatment. | `ZakatAccountChoice` (counted, percent); without one, cash, investments and crypto count in full, cards and other liabilities are deducted, and property, vehicles, other assets and loans are left out |
 | BR18 | Non-zakatable assets are left out. | Accounts in the Not counted column, or counted at 0% |
 | BR19 | Debts are deducted as the member chooses. | The Deducted and Not deducted columns |
-| BR20 | Transfers between the member's own accounts don't change their wealth. | `Zakat::WealthSeries#in_transit_adjustments` applies each day's rate to confirmed transfers between counted accounts until settlement |
+| BR20 | Adjust for confirmed transfers until settlement. A [transfer alone](#when-a-transfer-spans-a-gap-in-account-history) cannot establish a day's total without a recorded balance on an active counted account. | `Zakat::WealthSeries#in_transit_adjustments` applies each day's rate to confirmed transfers between counted accounts until settlement |
 | BR21 | When a hawl completes, Zakat is 2.5% of net zakatable wealth (2.577% for a solar year). | `Zakat::RATES`, `ZakatSetting#rate`, `ZakatSetting#zakat_base` |
-| BR22 | Missing history is disclosed, never counted as zero. | Estimates use available balances and flag incomplete history. With no balances, a missing required exchange rate or no usable metal price, the day remains unknown (`missing_data`). |
+| BR22 | Missing history is disclosed, never counted as zero. | Estimates use available balances and flag incomplete history. A day is unknown when no active counted account has a balance record, a required exchange rate is missing, or no metal quote is usable. Either method stops a running hawl on that day (`missing_data`). |
 
 ## Regression tests
 
 Run the calculation, settings, job and page checks using Rails' test database.
 
 ```sh
-bin/rails test test/models/zakat test/models/zakat_setting_test.rb test/models/family/zakat_evaluable_test.rb test/controllers/zakat_controller_test.rb test/controllers/settings/zakat*_test.rb test/jobs/zakat*_test.rb
-bin/rails test test/controllers/reports_controller_test.rb -n /Zakat/
+bin/rails test test/models/zakat test/models/zakat_setting_test.rb test/models/family/zakat_evaluable_test.rb test/models/metal_price/importer_test.rb
+bin/rails test test/controllers/zakat_controller_test.rb test/controllers/settings/zakat*_test.rb test/jobs/zakat*_test.rb
+bin/rails test test/controllers/reports_controller_test.rb -i '/Zakat|failed_first_calculation/'
 ```
 
 ## Prices

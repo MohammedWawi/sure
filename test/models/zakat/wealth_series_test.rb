@@ -169,10 +169,22 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     transfer_between(bank, savings, 1_000, sent_on: @day + 1, arrived_on: @day + 3)
     bank.update!(status: "disabled", disabled_at: (@day + 2).noon)
 
-    board = Zakat::AccountBoard.new(@josh)
-    wealth = Zakat::WealthSeries.new(board: board, currency: "USD", from: @day + 2, to: @day + 3)
+    wealth = series(from: @day + 2, to: @day + 3)
     assert_equal [ 1_000, 1_000 ], wealth.net.values
     assert_includes wealth.historical_account_ids, bank.id
+  end
+
+  test "a confirmed transfer alone cannot establish wealth without a recorded balance on an active account" do
+    bank = zakat_account("Bank", owner: @josh, balances: { @day => 1_000, @day + 1 => 0 })
+    savings = zakat_account("New bank", owner: @josh, balances: { @day + 3 => 1_000 })
+    transfer_between(bank, savings, 1_000, sent_on: @day + 1, arrived_on: @day + 3)
+    bank.update!(status: "disabled", disabled_at: (@day + 2).noon)
+
+    assert_equal [ 1_000, 1_000, nil, 1_000 ], series(to: @day + 3).net.values
+
+    manual = series(from: @day + 2, to: @day + 3).net
+    assert_nil manual[@day + 2]
+    assert_equal 1_000, manual.fetch(@day + 3)
   end
 
   test "a pending transfer suggestion cannot change wealth" do
@@ -195,9 +207,9 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
   end
 
   private
-    def series(to:)
+    def series(to:, from: nil)
       board = Zakat::AccountBoard.new(@josh, setting: @josh.zakat_setting!)
-      Zakat::WealthSeries.new(board: board, currency: "USD", to: to)
+      Zakat::WealthSeries.new(board: board, currency: "USD", from: from, to: to)
     end
 
     def transfer_between(from, to, amount, sent_on:, arrived_on:)
