@@ -214,3 +214,24 @@ tracking when each asset was acquired. Sure does not track Zakat payments.
 A completed estimate may therefore include money the member has already
 paid. See [rules and assumptions](RULES.md#calendar-and-calculation-basis)
 for the choices that affect an estimate.
+
+## Future improvements for Sure
+
+Working on Zakat surfaced three questions that also affect household reports.
+These are suggestions for Sure’s shared models. The current changes keep
+the existing account and transfer rules.
+
+- **Who owns the money?** Giving a family member [access to an account](../../app/models/account_share.rb)
+  in June can change the [equal split](../../app/models/zakat/account_board.rb#L90)
+  applied to January. Recording ownership percentages and effective dates
+  separately from access would let someone help manage an account without
+  changing past estimates.
+- **How far back do the records go?** Sure can [infer an opening date](../../app/models/account/opening_balance_manager.rb#L13)
+  from the earliest entry. If an import starts in March, the account may
+  have existed in February. A “History available from” label would help
+  members spot gaps before relying on a yearly total.
+- **When did the money move?** [Transfer#date](../../app/models/transfer.rb#L260)
+  returns the credit date. A card payment can appear on Monday and leave
+  the bank on Tuesday. Exposing both posting dates on the transfer would
+  let other reports reuse the [same dates Zakat checks](../../app/models/zakat/wealth_series.rb#L204)
+  and explain a temporary difference in balances.

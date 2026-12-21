@@ -48,6 +48,8 @@ Automatic tracking remains the default. Tests cover calendar boundaries, transfe
 
 Shared accounts use today's equal split throughout history. Completed estimates may include amounts already paid.
 
+I also documented [three possible improvements to Sure](docs/zakat/IMPROVEMENTS.md#future-improvements-for-sure) for tracking ownership changes, flagging incomplete imports and explaining transfers that post on different days.
+
 [Engineering decisions](docs/zakat/IMPROVEMENTS.md) · [Rules and assumptions](docs/zakat/RULES.md) · [Continuity references](docs/zakat/RULES.md#continuity-references) · [All changes since the original implementation](https://github.com/MohammedWawi/sure/compare/43a32b8fc...main)
 
 ### Run this checkout with Docker
