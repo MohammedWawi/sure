@@ -1,0 +1,49 @@
+name: Docker source install
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - compose.source.yml
+      - .github/workflows/docker-source.yml
+
+permissions:
+  contents: read
+
+jobs:
+  fresh-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and start from a clean checkout
+        run: |
+          umask 077
+          printf 'SECRET_KEY_BASE=%s\n' "$(openssl rand -hex 64)" > .env
+          docker compose -p sure-source -f compose.example.yml -f compose.source.yml up -d --build
+          curl -fsS http://127.0.0.1:3000/up
+
+      - name: Check the first evaluation through the worker without external prices
+        run: |
+          docker compose -p sure-source -f compose.example.yml -f compose.source.yml exec -T web bin/rails runner - <<'RUBY'
+          family = Family.create!(currency: "USD")
+          user = family.users.create!(email: "check@example.invalid", password: SecureRandom.hex(32))
+          today = family.local_date
+          account = family.accounts.create!(name: "Cash", owner: user, accountable: Depository.new,
+            currency: "USD", balance: 10_000, status: "active")
+          account.balances.create!(date: today, balance: 10_000, cash_balance: 10_000,
+            start_cash_balance: 10_000, currency: "USD")
+          quote_date = today.on_weekend? ? today.prev_weekday : today
+          MetalPrice.create!(metal: "gold", date: quote_date, price_per_gram: 100)
+          user.create_zakat_setting!(enabled: true)
+          60.times do
+            break if ZakatEvaluation.exists?(user: user)
+            sleep 1
+          end
+          result = ZakatEvaluation.find_by!(user: user, status: "hawl_running", nisab: 8_500, wealth: 10_000)
+          abort "Unexpected estimate" unless result.current_estimate_money == Money.new(250, "USD")
+          RUBY

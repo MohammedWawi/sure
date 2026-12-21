@@ -1,0 +1,21 @@
+# Overlay for a checkout. Build once and run the same revision in both services.
+services:
+  web:
+    build: .
+    image: ${COMPOSE_PROJECT_NAME}-app:local
+    pull_policy: never
+    ports: !override
+      - "127.0.0.1:${PORT:-3000}:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/up"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 12
+
+  worker:
+    image: ${COMPOSE_PROJECT_NAME}-app:local
+    pull_policy: never
+    depends_on:
+      web:
+        condition: service_healthy

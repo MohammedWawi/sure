@@ -50,6 +50,20 @@ Shared accounts use today's equal split throughout history. Completed estimates 
 
 [Engineering decisions](docs/zakat/IMPROVEMENTS.md) · [Rules and assumptions](docs/zakat/RULES.md) · [Continuity references](docs/zakat/RULES.md#continuity-references) · [All changes since the original implementation](https://github.com/MohammedWawi/sure/compare/43a32b8fc...main)
 
+### Run this checkout with Docker
+
+The standard hosting example downloads the upstream release. To try the code in this checkout, use a recent Docker Compose with [`!override` support](https://docs.docker.com/reference/compose-file/merge/#replace-value) and run these commands from the repository root in Bash.
+
+```bash
+# First install only. Keep the same key when restarting or upgrading.
+test -e .env || (umask 077 && key=$(openssl rand -hex 64) && printf 'SECRET_KEY_BASE=%s\n' "$key" > .env)
+docker compose -p sure-source -f compose.example.yml -f compose.source.yml up -d --build
+```
+
+Both Rails and the background worker use the image built from this checkout. Open [Sure](http://127.0.0.1:3000), register, add a cash account with an opening balance, then enable **Settings → Zakat**. The first calculation needs internet access for market prices. Yahoo Finance requires no API key. Check **Zakat** and **Reports** for the result.
+
+To stop the services and keep your data, run `docker compose -p sure-source -f compose.example.yml -f compose.source.yml down`.
+
 ## Backstory
 
 The [Maybe Finance](https://github.com/maybe-finance/maybe) (archived/abandoned repo) team spent most of 2021–2022 building a full-featured personal finance and wealth management app. It even included an “Ask an Advisor” feature that connected users with a real CFP/CFA — all included with your subscription.
