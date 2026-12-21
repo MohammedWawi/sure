@@ -31,24 +31,24 @@ involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am
 
 ## Zakat improvements
 
-I focused on making Zakat estimates easier to verify. Sure checks wealth against the eligibility threshold (nisab) over an assessment year (hawl). The account breakdown explains the total, and both Zakat and Reports flag incomplete records.
+I made Zakat estimates easier to verify against account history. Both Zakat and Reports flag incomplete records.
 
 | Area | Previous limitation | What changed |
 | --- | --- | --- |
 | Calculation | The chart could use the closing balance even when a member chose the minimum. | One calculation produces monthly estimates and hawl history using the selected basis. |
 | Transfers | A card credit could inflate wealth before the bank debit posted. | Sure adjusts confirmed transfers until settlement and shows the adjustment. |
-| Hawl start | Full history could include periods already reviewed. | Members can choose when checks begin. Automatic tracking remains the default. |
+| Hawl start | Full history could include periods already reviewed. | An optional date limits the history checked without overriding eligibility. |
 | Calendar | Every lunar year lasted 354 days. | Civil tabular Hijri anniversaries account for leap years. |
-| Prices | Old quotes could affect eligibility indefinitely. | Exchange rates expire after five days and metal prices after seven. |
+| Prices | Old quotes could affect eligibility indefinitely. | Sure limits exchange rates to five days and metal prices to seven. A recorded zero needs no conversion. |
 | Reliability | A slower job could overwrite newer results. | A short transaction checks freshness and saves the estimate with its history. |
 | Privacy | Totals could reveal balances after a member lost access. | Both pages hide the affected estimate until recalculation. |
 | Feedback | A failed calculation could leave members waiting. | Both pages flag delays and failures. Members can retry on the Zakat page. |
 
-Tests cover calendar boundaries, transfers, price gaps, synchronization and revoked access.
+Automatic tracking remains the default. Tests cover calendar boundaries, transfers, price gaps, synchronization and revoked access.
 
 Shared accounts use today's equal split throughout history. Completed estimates may include amounts already paid.
 
-[Engineering decisions](docs/zakat/IMPROVEMENTS.md) · [Rules and assumptions](docs/zakat/RULES.md) · [Continuity references](docs/zakat/RULES.md#continuity-references) · [Implementation diff](https://github.com/MohammedWawi/sure/compare/43a32b8fc...79157bfce)
+[Engineering decisions](docs/zakat/IMPROVEMENTS.md) · [Rules and assumptions](docs/zakat/RULES.md) · [Continuity references](docs/zakat/RULES.md#continuity-references) · [All changes since the original implementation](https://github.com/MohammedWawi/sure/compare/43a32b8fc...main)
 
 ## Backstory
 

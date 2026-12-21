@@ -1,9 +1,29 @@
 # Zakat engineering decisions
 
-A member who sees two different estimates for the same day needs to know
-which one to trust. I started with that discrepancy and traced the numbers
-from Sure's account history to the Zakat page and Reports. The
-[calculation rules](RULES.md) cover settings, assumptions and data requirements.
+The monthly chart and the hawl history could disagree about the same day.
+That discrepancy led me to review how Sure calculates, saves and explains
+Zakat. See the [calculation rules](RULES.md) for settings and assumptions.
+
+## Why these changes belong together
+
+I followed one existing workflow from Sure's account history to the
+estimate a member sees in Zakat and Reports. Three questions guided the work.
+
+- **Is the estimate correct?** A single calculation keeps the chart and hawl
+  history consistent. Transfer timing, missing quotes and leap years can
+  each change the amount or completion date.
+- **Is the saved result still safe to show?** Refreshing after a successful
+  sync, rejecting older writes and rechecking access prevent stale or
+  unauthorized totals from appearing as current.
+- **Can the member verify it?** Account totals, calculation rules, paired
+  calendar dates and warnings explain what counted and where evidence ends.
+
+The optional start date was the main extension. Members who already reviewed
+earlier years can limit the history checked without deleting records.
+Automatic tracking remains the default. A chosen date cannot override
+eligibility or continuity. I left payment tracking, dated ownership and new
+policy choices outside this workflow because each needs additional records
+or decisions.
 
 ## One calculation for the chart and the hawl
 
@@ -125,11 +145,30 @@ weeks in between. If coverage fails, Sure keeps the previous calculation
 and reports the failed refresh. The [price tests](../../test/models/zakat/evaluator_test.rb#L252)
 exercise expired rates, an internal gap and weekend coverage.
 
+## Which missing inputs can change the result?
+
+A member has $20,000 in savings and a recorded balance of €0. Losing the
+EUR exchange rate used to turn the entire total into an unknown amount.
+[The new balance tests](../../test/models/zakat/wealth_series_test.rb#L209)
+show that zero still counts as a record. A nonzero balance or a separate
+transfer in transit can change the total and still needs its own rate.
+
+Start and end checks need the threshold (nisab) at both endpoints. Between
+them, a known positive balance keeps the hawl running even if the day's
+threshold is unavailable. That balance still matters for the minimum.
+The estimate for that day stays unknown. [The tracker tests](../../test/models/zakat/hawl_tracker_test.rb#L149)
+cover both boundaries, missing wealth and a drop to zero. Continuous
+checks still need the daily threshold.
+
+A later quote can restore today's estimate while leaving an earlier hawl
+unverified. [Reports](../../test/controllers/reports_controller_test.rb#L2552)
+flags the period containing the interruption and the one containing its
+scheduled completion. This keeps an empty table from implying that the
+member definitely completed no hawls.
+
 ## Choosing where to start and when a year ends
 
-Automatic tracking still uses account history. A member who already
-reviewed earlier years can choose a date to begin checking. The date
-sets a lower bound. A balance carried from the previous day still counts,
+A balance carried from before the chosen date still counts,
 and a member below nisab must wait for a qualifying day. Clearing the
 choice [restores the earlier periods](../../test/models/zakat/evaluator_test.rb#L385).
 
@@ -164,12 +203,11 @@ ends automatic polling and lets the member retry.
 
 ## What the records cannot tell us
 
-Sure applies today's equal split to earlier balances. With two members
-sharing $20,000, counting 12.55% of one member's half gives
-[$1,255](../../test/models/zakat/evaluator_test.rb#L226). Account access
-alone cannot prove that each person owned half throughout the year.
-Accurate historical shares would require dated ownership records separate
-from permissions in Sure's account model.
+Each member chooses which shares to include. Two members may divide the
+same account by different numbers of people, so their combined estimates
+can count more or less than the account balance. The [ownership example](RULES.md#shared-account-limits)
+shows why. The [percentage test](../../test/models/zakat/evaluator_test.rb#L226)
+checks that an asset percentage applies only to the member's share.
 
 The minimum basis also treats combined wealth as one amount, without
 tracking when each asset was acquired. Sure does not track Zakat payments.

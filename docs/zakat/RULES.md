@@ -28,6 +28,13 @@ daily 04:30 ──> ZakatDailyEvaluationJob ───────────┘
                                     read by /zakat and Reports
 ```
 
+When an account is deleted, `Account` requests a family sync after commit.
+Removing the account's Zakat choices in bulk skips their callbacks.
+`Sync#perform_post_sync` requests evaluation only after a successful sync
+commits. Family deletion skips this work. A financial reset suppresses the
+per-account callbacks with `skip_family_sync_on_destroy` and schedules one
+family sync afterward. See the [account tests](../../test/models/account_test.rb#L71).
+
 The family's local date determines the last day checked, including when
 a job runs across midnight in a different time zone. Only the final
 write locks the member. The calculation date and job start
@@ -106,6 +113,16 @@ appearing in today's totals. Sure does not store previous disable/enable
 intervals or historical ownership percentages. A future ownership model
 could separate dated ownership shares from permission to view an account.
 
+#### Shared account limits
+
+Each member selects a sharing rule independently. Suppose an owner shares
+$3,000 with two people. Only one includes it in their finances. If the
+owner and the other person select everyone, each counts $1,000. If the
+person who includes it selects finance members, they count $1,500.
+The three estimates include $3,500 in total. Different choices can also
+undercount the balance. Check that everyone uses the same basis before
+combining estimates. Even an agreed equal split may differ from ownership.
+
 #### When a transfer spans a gap in account history
 
 Suppose $1,000 leaves one bank on Monday and reaches another on Wednesday.
@@ -115,7 +132,7 @@ total is $1,000 in transit. If the first receiving balance is Wednesday's
 credit, Tuesday's total is unknown. The transfer confirms how much moved.
 It cannot establish the rest of the member's wealth.
 
-With either continuity method, an unknown day stops a running hawl with
+With either continuity method, unknown wealth stops a running hawl with
 `missing_data`. This records a gap in the evidence. It does not establish
 that wealth fell below nisab. Without an opening balance, a manual check
 beginning on Tuesday can first establish wealth on Wednesday.
@@ -128,6 +145,13 @@ and monthly estimates are zero for that day. Reaching nisab again restores
 the estimate using the selected base. The final day still has to qualify.
 If it does, the next hawl starts that day. If it does not, a later qualifying
 day starts the next hawl. With continuous checks, a dip below nisab ends the hawl.
+
+Both methods need known wealth every day and a known nisab at the start
+and on the anniversary. Continuous tracking also needs nisab every day
+in between. Under start and end checks, an intermediate day with missing
+nisab preserves the hawl if wealth is positive. That balance still counts
+toward the minimum. Zero or negative wealth ends the hawl. The current
+and monthly estimates are unavailable on a day with unknown nisab.
 
 #### Continuity references
 
@@ -149,6 +173,11 @@ stored with the evaluation (`ZakatEvaluation#months`). For the minimum
 basis, each estimate uses the lowest wealth in that hawl through that day.
 On a completion day the estimate uses the hawl ending that day. Unknown
 days have no estimate. Gaps in the data are listed in one collapsed panel.
+
+Reports flags a hawl interrupted by missing data if the selected period
+includes the interruption date or the scheduled completion date. The
+warning can remain relevant after today's prices recover. Reports still
+lists any verified completions for that period.
 
 The accounts footer shows the full balance of assets less debts, grouped
 by account currency, before shares and Zakat percentages. It labels partial
@@ -181,7 +210,7 @@ confirmed transfers in transit. An unknown total stays unknown.
 | BR19 | Debts are deducted as the member chooses. | The Deducted and Not deducted columns |
 | BR20 | Adjust for confirmed transfers until settlement. A [transfer alone](#when-a-transfer-spans-a-gap-in-account-history) cannot establish a day's total without a recorded balance on an active counted account. | `Zakat::WealthSeries#in_transit_adjustments` applies each day's rate to confirmed transfers between counted accounts until settlement |
 | BR21 | When a hawl completes, Zakat is 2.5% of net zakatable wealth (2.577% for a solar year). | `Zakat::RATES`, `ZakatSetting#rate`, `ZakatSetting#zakat_base` |
-| BR22 | Missing history is disclosed, never counted as zero. | Estimates use available balances and flag incomplete history. A day is unknown when no active counted account has a balance record, a required exchange rate is missing, or no metal quote is usable. Either method stops a running hawl on that day (`missing_data`). |
+| BR22 | Missing history is disclosed, never counted as zero. | Estimates use available balances and flag incomplete history. No recorded balance on any active counted account or a missing required conversion makes wealth unknown. Both methods interrupt tracking for unknown wealth. Missing nisab interrupts tracking only on days that require the threshold (see [continuity methods](#continuity-methods)). |
 
 ## Regression tests
 
@@ -211,10 +240,14 @@ reports a failed calculation. Technical details stay in the logs.
 The provider supplies up to ten years of history. Earlier days without
 prices appear as gaps in the calculation.
 
-Exchange rates use Sure's five-day nearest-rate window. Older quotes and
-future rates cannot establish eligibility. If a required rate is unavailable,
-the affected day is unknown. The first missing date is disclosed even if
-later quotes restore coverage.
+Exchange rates use Sure's five-day nearest-rate window. If an exchange
+rate import fails, Sure logs the failure and evaluates the available
+history using stored rates. A recorded zero contributes zero without a
+rate. A nonzero foreign balance or a transfer in transit still needs its
+own conversion. Converting the USD metal price can also require a rate.
+Where a required conversion is unavailable, the affected value stays
+unknown and the first gap is disclosed. This can produce an incomplete
+estimate even when the refresh itself succeeds.
 
 Each evaluation stores the source quote date (`metal_price_on`) alongside
 the rate in its input snapshot. This date is independent of member
