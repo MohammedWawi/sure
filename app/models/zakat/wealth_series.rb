@@ -6,8 +6,8 @@
 #   BR18), each at its weight: their equal part of a shared account (BR14),
 #   times the counted percentage of an asset, or minus a deducted liability
 #   (BR19).
-# - Each day's balance is converted at that day's rate (BR15, BR16). A day on
-#   which a counted balance or transfer has no rate is unknown (BR22).
+# - Nonzero balances and transfers use the rate for that day (BR15, BR16).
+#   A missing required rate leaves the day unknown (BR22).
 #   An account contributes from its first balance. Missing histories are
 #   disclosed separately, so they do not mask other accounts' balances.
 # - A transfer between two of their counted accounts whose two sides are
@@ -94,8 +94,15 @@ class Zakat::WealthSeries
       return unless entry.counted
       return BigDecimal("0") if entry.weight.zero?
 
-      rate = balance && rates.rate(balance_currency, to)
-      (balance * rate * entry.weight).round(4) if rate
+      converted = converted_balance(balance, balance_currency, to)
+      (converted * entry.weight).round(4) if converted
+    end
+
+    def converted_balance(balance, balance_currency, date)
+      return balance if balance.nil? || balance.zero?
+
+      rate = rates.rate(balance_currency, date)
+      balance * rate if rate
     end
 
     def counted
@@ -155,14 +162,14 @@ class Zakat::WealthSeries
 
           recorded = true
           _, balance, balance_currency = rows[position]
-          rate = rates.rate(balance_currency, date)
-          if rate.nil?
+          converted = converted_balance(balance, balance_currency, date)
+          if converted.nil?
             disclose(:missing_exchange_rate, entry, date)
             known = false
             next
           end
 
-          total += balance * rate * entry.weight
+          total += converted * entry.weight
         end
 
         (total + adjustments[date]).round(4) if known && recorded

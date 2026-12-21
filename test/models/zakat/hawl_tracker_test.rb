@@ -146,6 +146,33 @@ class Zakat::HawlTrackerTest < ActiveSupport::TestCase
     end
   end
 
+  test "start and end checks keep a known low during a nisab gap without estimating that day" do
+    due = Zakat.hawl_end(START, :lunar)
+    dates = (START..due).to_a
+    gap = due - 1
+    tracker = Zakat::HawlTracker.new(dates: dates, wealth: dates.index_with(2_000).merge(gap => 500),
+      nisab: dates.index_with(NISAB).merge(gap => nil), hawl_method: :start_end,
+      zakat_base: :minimum, estimate_on: [ gap, due ])
+
+    assert_equal %i[completed running], tracker.hawls.map(&:status)
+    assert_equal gap, tracker.hawls.first.minimum_on
+    assert_equal({ gap => nil, due => 12.5 }, tracker.estimates)
+  end
+
+  test "start and end checks still require both endpoints and positive wealth between them" do
+    due = Zakat.hawl_end(START, :lunar)
+    options = { through: due, hawl_method: :start_end }
+    assert_equal START + 1, track({ START => 2_000 }, **options, unknown_nisab_on: [ START ]).sole.started_on
+    assert_equal :missing_data, track({ START => 2_000 }, **options, unknown_nisab_on: [ due ]).sole.stop_reason
+
+    dates = (START..START + 1).to_a
+    [ [ nil, :missing_data ], [ 0, :wealth_gone ], [ -1, :wealth_gone ] ].each do |value, reason|
+      tracker = Zakat::HawlTracker.new(dates: dates, wealth: { START => 2_000, START + 1 => value },
+        nisab: { START => NISAB }, hawl_method: :start_end)
+      assert_equal reason, tracker.hawls.sole.stop_reason
+    end
+  end
+
   private
     def track(wealth_changes, through:, nisab: { START => NISAB }, unknown_nisab_on: [], **options)
       dates = (START..through).to_a

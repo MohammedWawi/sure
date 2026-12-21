@@ -41,7 +41,8 @@ en:
             title: What if records are missing?
             paragraphs:
               - Each account counts from its first recorded balance. Sure flags incomplete history and continues with the balances it knows. Missing assets or debts can change the amount and the dates.
-              - If no balances are available, a required exchange rate is missing or nisab is unknown, Sure cannot verify that day. This interrupts a running hawl. Check the data gaps on your Zakat page for details.
+              - Both methods stop tracking if wealth is unknown. An account with a recorded zero balance needs no exchange rate.
+              - Both methods need nisab on the first and last days. Between those dates, missing nisab stops continuous tracking. Start and end checks continue while wealth stays positive, but no estimate is available for the missing day.
       show:
         page_title: Zakat
         rules: Calculation rules

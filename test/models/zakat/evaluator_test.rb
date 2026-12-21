@@ -424,6 +424,23 @@ class Zakat::EvaluatorTest < ActiveSupport::TestCase
     assert_equal "missing_start_history", result.disclosures.sole["kind"]
   end
 
+  test "an expired quote keeps a start and end hawl open with no current estimate until prices recover" do
+    @josh.zakat_setting.update!(hawl_method: "start_end")
+    zakat_account("Checking", owner: @josh, balances: { @start => 1_000 })
+
+    gap = evaluate(@start + 8)
+    assert_equal "missing_data", gap.status
+    assert_equal @start, gap.running_hawl&.started_on
+    assert_nil gap.current_estimate_money
+    assert_nil gap.months.last.fetch("zakat")
+    assert_equal "metal_price_gap", gap.disclosures.sole["kind"]
+
+    metal_prices("gold", @start + 9 => 10)
+    restored = evaluate(@start + 9)
+    assert_equal @start, restored.running_hawl.started_on
+    assert_equal 25, restored.running_hawl.zakat_amount
+  end
+
   private
     def weekly_closes(through:, metal: "gold", price: 10)
       metal_prices(metal, ((@start + 7)..through).step(7).index_with(price))

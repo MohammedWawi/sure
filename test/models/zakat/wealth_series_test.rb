@@ -206,6 +206,30 @@ class Zakat::WealthSeriesTest < ActiveSupport::TestCase
     assert_equal 0, wealth.lines.find { |line| line.account_id == ignored.id }.amount
   end
 
+  test "a recorded zero needs no exchange rate but a nonzero balance does" do
+    zakat_account("Savings", owner: @josh, balances: { @day => 20_000 })
+    euros = zakat_account("Euros", owner: @josh, currency: "EUR", balances: { @day => 0, @day + 7 => 1 })
+    ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: @day, rate: 1.1)
+
+    empty = series(to: @day + 6)
+    assert_equal 20_000, empty.net[@day + 6]
+    assert_equal 0, empty.lines.find { |line| line.account_id == euros.id }.amount
+    assert_empty empty.disclosures
+
+    funded = series(to: @day + 7)
+    assert_nil funded.net[@day + 7]
+    assert_equal @day + 7, funded.disclosures.sole.date
+  end
+
+  test "a zero foreign balance is still a record and a transfer in transit needs its own rate" do
+    bank = zakat_account("Bank", owner: @josh, currency: "EUR", balances: { @day => 0 })
+    assert_equal 0, series(to: @day).net[@day]
+
+    savings = zakat_account("Savings", owner: @josh, currency: "EUR", balances: { @day + 1 => 100 })
+    transfer_between(bank, savings, 100, sent_on: @day, arrived_on: @day + 1)
+    assert_nil series(to: @day).net[@day]
+  end
+
   private
     def series(to:, from: nil)
       board = Zakat::AccountBoard.new(@josh, setting: @josh.zakat_setting!)

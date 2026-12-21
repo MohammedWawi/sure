@@ -2549,6 +2549,30 @@ class ReportsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-section-key=zakat]", count: 0
   end
 
+  test "Zakat reports warn about an interrupted hawl in its affected periods after prices recover" do
+    setting = @user.create_zakat_setting!(enabled: true)
+    evaluation = @user.create_zakat_evaluation!(status: "hawl_running", as_of: Date.current, currency: "USD",
+      wealth: 2_000, nisab: 850, settings: setting.snapshot, evaluated_at: Time.current)
+    due = Date.current.beginning_of_month
+    gap = due - 40
+    hawl = { start_wealth: 2_000, start_nisab: 850, minimum_wealth: 2_000, minimum_on: due - 354,
+             latest_wealth: 2_000, rate: 0.025, base: 2_000, zakat_amount: 50 }
+    evaluation.hawls.create!(hawl.merge(position: 0, status: "broken", started_on: due - 354, ends_on: due,
+                                        stopped_on: gap, stop_reason: "missing_data"))
+    evaluation.hawls.create!(hawl.merge(position: 1, status: "running", started_on: gap + 1, ends_on: gap + 355,
+                                        minimum_on: gap + 1))
+
+    [ gap, due ].each do |day|
+      get reports_path(period_type: :custom, start_date: day.beginning_of_month, end_date: day.end_of_month)
+      assert_select "[data-section-key=zakat]", text: /missing data interrupted a hawl/i
+      assert_select "[data-section-key=zakat] p", text: /No hawl completed/, count: 0
+    end
+
+    get reports_path(period_type: :custom, start_date: due - 120, end_date: due - 90)
+    assert_select "[data-section-key=zakat] p", text: /No hawl completed/
+    assert_select "[data-section-key=zakat]", text: /missing data interrupted a hawl/i, count: 0
+  end
+
   private
     def with_memory_cache
       Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)

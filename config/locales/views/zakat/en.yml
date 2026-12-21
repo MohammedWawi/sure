@@ -23,6 +23,7 @@ en:
       turn_on: Turn on Zakat to see your results.
     current:
       below_nisab: Your wealth is below nisab, so the estimate is zero if the hawl ends on this date. Tracking continues while your wealth stays positive. You must reach nisab again by the last day.
+      unknown_nisab: Today's nisab is unavailable, so we can't estimate Zakat for today. Tracking continues while your wealth stays positive.
       started: Hawl started
       ends: Expected completion
       hijri_date: "%{day} %{month} %{year} AH"
@@ -67,7 +68,7 @@ en:
       title:
         one: 1 gap in your data
         other: "%{count} gaps in your data"
-      hint: Each account counts from its first recorded balance. A hawl needs at least one balance, the required exchange rates and a known nisab.
+      hint: Each account counts from its first recorded balance. Both methods need known wealth every day. Only continuous checks need nisab between the start and end dates.
       history_starts_later: "%{name} had a balance when its history began on %{date}. Earlier balances are unknown."
       missing_start_history: "Your chosen start date of %{date} could not be verified. Check opening balances, metal prices and exchange rates."
       missing_exchange_rate: "%{name}: no exchange rate from %{date}, so those days are unknown."

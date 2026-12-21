@@ -58,6 +58,8 @@ class ZakatEvaluation < ApplicationRecord
   end
 
   def current_estimate_money
+    return if nisab.nil? || wealth.nil?
+
     # Older saved results can still contain a projection during a dip.
     running_below_nisab? ? Money.new(0, currency) : running_hawl&.zakat_amount_money
   end
@@ -94,6 +96,13 @@ class ZakatEvaluation < ApplicationRecord
   # Completed hawls whose due date falls in `period`.
   def completed_in(period)
     completed_hawls.select { |hawl| period.cover?(hawl.ends_on) }
+  end
+
+  # A gap may have stopped a hawl before the period it was due to finish.
+  def interrupted_in?(period)
+    hawls.any? do |hawl|
+      hawl.stop_reason == "missing_data" && (period.cover?(hawl.stopped_on) || period.cover?(hawl.ends_on))
+    end
   end
 
   def setting(key)

@@ -12,9 +12,8 @@
 #   hawl (BR8), and a hawl completes on its date whether or not anything
 #   happened that day (BR9). The next hawl starts on the day one completes
 #   when wealth is still at or above nisab (BR10).
-# - A day with no wealth or no nisab cannot be checked. It is never read as
-#   zero (BR22): a running hawl stops there with :missing_data, and none
-#   starts until both are known again.
+# - Both methods need known wealth each day and nisab at both endpoints.
+#   Only continuous checks require nisab between those dates (BR22).
 #
 # Zakat on a hawl is its rate times its base: the wealth on the last day
 # (:end_value) or the lowest wealth during the hawl (:minimum). A running
@@ -78,7 +77,8 @@ class Zakat::HawlTracker
         completed_today = nil
 
         if current
-          if !known
+          needs_nisab = hawl_method == :continuous || date >= current.ends_on
+          if held.nil? || (needs_nisab && threshold.nil?)
             finished << current.stop(date, :missing_data, held, threshold)
             current = nil
             next
@@ -167,8 +167,10 @@ class Zakat::HawlTracker
       def to_hawl(zakat_base:, rate:)
         base = zakat_base == :minimum ? @minimum_wealth : @latest_wealth
         base = [ base, BigDecimal("0") ].max
-        # A start/end hawl can survive a dip, but could not complete today.
-        amount = @latest_wealth >= @latest_nisab ? (base * rate).round(4) : 0
+        # Keep the base projection for a running hawl. Without today's nisab
+        # neither the monthly estimate nor the current estimate is available.
+        below_nisab = @latest_nisab && @latest_wealth < @latest_nisab
+        amount = below_nisab ? 0 : (base * rate).round(4)
 
         Zakat::HawlTracker::Hawl.new(
           status: @status, started_on: @started_on, ends_on: @ends_on, stopped_on: @stopped_on, stop_reason: @stop_reason,

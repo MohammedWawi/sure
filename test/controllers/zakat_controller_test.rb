@@ -254,6 +254,20 @@ class ZakatControllerTest < ActionDispatch::IntegrationTest
     assert_select "turbo-frame[data-polling-url-value]", count: 0
   end
 
+  test "Zakat and Reports keep the dates but hide the projection when today's nisab is unknown" do
+    @user.create_zakat_setting!(enabled: true, hawl_method: "start_end")
+    evaluation = zakat_evaluation_for(@user)
+    evaluation.update!(status: "missing_data", nisab: nil, settings: @user.zakat_setting.snapshot)
+
+    [ zakat_path, reports_path ].each do |path|
+      get path
+      assert_response :success
+      assert_select "p", text: /tracking continues/i
+      assert_select ".privacy-sensitive p", text: "$125.00", count: 0
+      assert_select "#zakat-summary-title", text: I18n.t("zakat.summary.status.missing_data.title")
+    end
+  end
+
   test "the main navigation always links to Zakat, without loading the member's setting" do
     get root_path
 
