@@ -6,40 +6,25 @@ Zakat. See the [calculation rules](RULES.md) for settings and assumptions.
 
 ## Why these changes belong together
 
-I followed one existing workflow from Sure's account history to the
-estimate a member sees in Zakat and Reports. Three questions guided the work.
+Three questions guided the work: correctness (consistent chart and hawl),
+safe saved results (refresh, freshness and access), and verification
+(account totals, paired dates and warnings).
 
-- **Is the estimate correct?** A single calculation keeps the chart and hawl
-  history consistent. Transfer timing, missing quotes and leap years can
-  each change the amount or completion date.
-- **Is the saved result still safe to show?** Refreshing after a successful
-  sync, rejecting older writes and rechecking access prevent stale or
-  unauthorized totals from appearing as current.
-- **Can the member verify it?** Account totals, calculation rules, paired
-  calendar dates and warnings explain what counted and where evidence ends.
-
-The optional start date was the main extension. Members who already reviewed
-earlier years can limit the history checked without deleting records.
-Automatic tracking remains the default. A chosen date cannot override
-eligibility or continuity. I left payment tracking, dated ownership and new
-policy choices outside this workflow because each needs additional records
-or decisions.
+The optional start date limits reviewed history without deleting records.
+Automatic tracking remains the default; a chosen date cannot override
+eligibility or continuity. Payment tracking, dated ownership and new
+policy choices require additional records or decisions.
 
 ## One calculation for the chart and the hawl
 
-Suppose a member chooses the lowest wealth held during a hawl. Their wealth
-starts at $1,000 and reaches $2,000 by month end, staying above nisab
-throughout. At the lunar rate of 2.5%, the old chart showed $50 because
-it always used the closing balance. The hawl estimate used the selected
-minimum and showed $25.
-
+With wealth rising from $1,000 to $2,000 above nisab, the old chart showed
+$50 at 2.5% while the selected minimum basis yielded $25.
 [Calculation](../../app/models/zakat/calculation.rb) now asks
-[HawlTracker](../../app/models/zakat/hawl_tracker.rb) for monthly estimates
-as it checks each day for eligibility. On the anniversary the tracker uses
-the ending hawl's minimum before starting the next period. Both figures
-in the example now show $25. The [month-end regression](../../test/models/zakat/evaluator_test.rb#L182)
-checks that a break resets the minimum. The [anniversary regression](../../test/models/zakat/hawl_tracker_test.rb#L103)
-checks the value on the boundary itself.
+[HawlTracker](../../app/models/zakat/hawl_tracker.rb) for monthly estimates.
+Both show $25; the anniversary uses the ending hawl's minimum before reset.
+The [month-end regression](../../test/models/zakat/evaluator_test.rb#L182)
+checks breaks; the [anniversary regression](../../test/models/zakat/hawl_tracker_test.rb#L103)
+checks the boundary.
 
 ```mermaid
 flowchart TD
@@ -61,26 +46,17 @@ flowchart TD
 
 ## Reconciling balances while money moves
 
-A member has $1,000 in the bank and owes $200 on a card. A $100 card
-payment reduces the debt a day before the bank records the debit. Subtracting
-the reported debt of $100 from the bank balance that evening gives $900.
-The member still has $800 net.
-That temporary $100 difference could start a hawl or change an estimate
-on its final day.
+A member with $1,000 in the bank and $200 card debt has $800 net.
+A $100 card credit before the bank debit temporarily makes it appear $900.
+[WealthSeries](../../app/models/zakat/wealth_series.rb) offsets confirmed
+transfers between counted accounts until settlement: negative for a card
+credit first, positive for a bank debit first, using each day's exchange rate.
+The [account breakdown](../../test/controllers/zakat_controller_test.rb#L148)
+shows the adjustment; [card payment tests](../../test/models/zakat/wealth_series_test.rb#L109)
+check its removal.
 
-[WealthSeries](../../app/models/zakat/wealth_series.rb) offsets the first
-posting of a confirmed transfer between counted accounts until the second
-posts. A card credit requires a negative adjustment. A bank debit that
-posts first requires a positive one. Each intervening day uses its own
-exchange rate. The [account breakdown](../../test/controllers/zakat_controller_test.rb#L148)
-shows the adjustment separately so members can reconcile the total.
-[Card payment tests](../../test/models/zakat/wealth_series_test.rb#L109)
-check both the temporary offset and its removal at settlement.
-
-The more difficult case is a transfer from a bank that becomes disabled
-before the receiving bank records the credit. Sure keeps the sender's
-history up to its cutoff. Consider a $1,000 transfer with no other counted
-accounts.
+A $1,000 transfer from a bank disabled before the credit posts illustrates
+the distinction between recorded zero and missing history.
 
 | Day | Event | Receiver recorded $0 earlier | Receiver's first record is the credit |
 | --- | --- | ---: | ---: |
@@ -89,61 +65,42 @@ accounts.
 | 3 | Sender is disabled | $1,000 | Unknown |
 | 4 | Credit posts | $1,000 | $1,000 |
 
-The transfer tells us how much moved. Without a recorded balance on any
-active counted account, the rest of the member's position is unknown.
+Without a recorded balance on an active counted account, wealth is unknown.
 [Paired tests](../../test/models/zakat/wealth_series_test.rb#L166) distinguish
-a recorded zero from missing history. In the second case an automatic
-calculation has a gap on day three. A manual check starting that day
-can first establish wealth on day four.
+recorded zero from missing history: automatic tracking has a gap on day
+three, and a manual check starting then first establishes wealth on day four.
 
 ## Saving a result when jobs overlap
 
-The original evaluator calculated and saved the estimate and its hawls
-inside one transaction. I kept the atomic write and moved the daily
-calculation outside it. The job now holds the member lock only while
-checking and saving the result.
-
-Two jobs can still finish out of order. A slow price request could let an
-older calculation finish after the member switches from a lunar to a solar
-year. [ZakatEvaluation.replace_for!](../../app/models/zakat_evaluation.rb#L28)
-locks the member row, which exists even before the first estimate. It
-checks the calculation date and start time against the saved result before
-replacing anything. A failed history write rolls back the estimate too.
-
-The [tests for overlapping jobs and rollback](../../test/models/zakat/evaluator_test.rb#L190)
-cover rollback and deliberately finish a second calculation during the
-first one's import. This reproduces the ordering problem in one process.
-It leaves database contention between parallel workers untested.
+The daily calculation runs outside the atomic write transaction.
+[ZakatEvaluation.replace_for!](../../app/models/zakat_evaluation.rb#L28)
+locks the member row even before the first estimate, checking calculation
+date and start time so an older job cannot overwrite a newer result.
+A failed history write rolls back the estimate.
+[Overlap and rollback tests](../../test/models/zakat/evaluator_test.rb#L190)
+reproduce out-of-order completion in one process; parallel database
+contention remains untested.
 
 ## Protecting totals after a share is revoked
 
-Hiding a bank's name still leaves its balance in the total. Someone who
-knows their own balance could infer the other account's value by subtraction.
-Historical periods and warnings can reveal information too.
-
+Hiding an account name still exposes its balance through subtraction.
 Both pages call [visible_zakat_evaluation](../../app/models/user/zakat_payer.rb#L18)
-before displaying a saved result. The check covers account rows, disclosures
-and stored historical account IDs. If any referenced account is inaccessible,
-Sure withholds the entire estimate until it can show a safe replacement.
+to check account rows, disclosures and historical IDs. Any inaccessible
+account suppresses the entire estimate until a safe replacement exists.
 The [revocation test](../../test/controllers/zakat_controller_test.rb#L16)
-forces a refresh failure and checks both pages. An ordinary provider outage
-can leave an authorized previous result visible with a warning.
+forces refresh failure on both pages. Ordinary provider outages can leave
+an authorized previous result visible with a warning.
 
 ## Reusing a quote without hiding a gap
 
-Friday's gold close can support a Saturday start. Carrying the same price
-through a prolonged outage could make a member appear continuously eligible
-without evidence. The original calculation could flag an old final quote
-while still applying it. Sure now looks back at most five calendar days
-for exchange rates and seven for metal prices. Monday's price cannot
-change Saturday's eligibility.
-
-When a metal request fails, [MarketData](../../app/models/zakat/market_data.rb)
-checks the opening quote, each gap and the previous weekday's close before
-reusing stored prices. A fresh final quote alone says nothing about the
-weeks in between. If coverage fails, Sure keeps the previous calculation
-and reports the failed refresh. The [price tests](../../test/models/zakat/evaluator_test.rb#L252)
-exercise expired rates, an internal gap and weekend coverage.
+Friday's gold close can support Saturday, but Monday's price cannot change
+Saturday's eligibility. Lookback is limited to five calendar days for
+exchange rates and seven for metals.
+On a failed metal request, [MarketData](../../app/models/zakat/market_data.rb)
+checks the opening quote, internal gaps and previous weekday's close.
+If coverage fails, Sure retains the previous calculation and warns.
+[Price tests](../../test/models/zakat/evaluator_test.rb#L252)
+cover expired rates, internal gaps and weekends.
 
 ## Which missing inputs can change the result?
 
@@ -188,38 +145,29 @@ until recalculation.
 
 ## Giving members one answer they can verify
 
-I removed a preview that estimated a payment at exactly nisab. With a
-$10,000 threshold, a member below it could see $0 for today alongside a
-hypothetical $250. Both numbers answered reasonable questions, but only
-one described today's position.
-
-The account table groups balances by currency and shows how much of the
-member's share counts toward Zakat. The [chart distinguishes an unknown month from a known zero](../../test/controllers/zakat_controller_test.rb#L135).
-Zakat and Reports label previous results and show when a refresh is delayed
-or has failed. [Successful account and family syncs](../../test/models/family/zakat_evaluable_test.rb#L51)
-request a recalculation. Failed syncs leave the saved estimate alone.
+A hypothetical $250 at a $10,000 nisab confused today's actual $0 estimate,
+so I removed that preview. The account table groups currencies and shows
+the counted share; the [chart distinguishes unknown from zero](../../test/controllers/zakat_controller_test.rb#L135).
+Both pages label previous results and delayed or failed refreshes.
+[Successful syncs](../../test/models/family/zakat_evaluable_test.rb#L51)
+request recalculation; failed syncs leave the estimate alone.
 A [failed calculation](../../test/controllers/zakat_controller_test.rb#L217)
-ends automatic polling and lets the member retry.
+stops polling and allows retry.
 
 ## What the records cannot tell us
 
-Each member chooses which shares to include. Two members may divide the
-same account by different numbers of people, so their combined estimates
-can count more or less than the account balance. The [ownership example](RULES.md#shared-account-limits)
-shows why. The [percentage test](../../test/models/zakat/evaluator_test.rb#L226)
+Members choose which shares to include; different divisors can overcount
+or undercount a shared balance ([ownership example](RULES.md#shared-account-limits)).
+The [percentage test](../../test/models/zakat/evaluator_test.rb#L226)
 checks that an asset percentage applies only to the member's share.
-
-The minimum basis also treats combined wealth as one amount, without
-tracking when each asset was acquired. Sure does not track Zakat payments.
-A completed estimate may therefore include money the member has already
-paid. See [rules and assumptions](RULES.md#calendar-and-calculation-basis)
-for the choices that affect an estimate.
+The minimum basis combines wealth without tracking asset acquisition dates.
+Sure does not track payments, so completed estimates may include amounts
+already paid. See [rules and assumptions](RULES.md#calendar-and-calculation-basis).
 
 ## Future improvements for Sure
 
-Working on Zakat surfaced three questions that also affect household reports.
-These are suggestions for Sure’s shared models. The current changes keep
-the existing account and transfer rules.
+These suggestions for Sure's shared models also affect household reports.
+The current changes retain existing account and transfer rules.
 
 - **Who owns the money?** Giving a family member [access to an account](../../app/models/account_share.rb)
   in June can change the [equal split](../../app/models/zakat/account_board.rb#L90)
